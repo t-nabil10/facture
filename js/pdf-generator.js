@@ -58,7 +58,7 @@ class Doc {
 
 const BLUE = [0.012, 0.239, 0.541], GREY = [0.33, 0.33, 0.33], BOX = [0.961, 0.961, 0.961], TXT = [0.12, 0.12, 0.12];
 
-function page(d, v) {
+function pageClassic(d, v) {
   const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim();
   d.rect(0, 0, 595, 9, BLUE);
   if (LOGO) { const h = 61, w = h * LOGO.w / LOGO.h; d.image(56, 30, w, h); }
@@ -100,4 +100,61 @@ function page(d, v) {
   if (e.adresse) d.text(297, 812, `Adresse : ${e.adresse.replace(/\s*\n\s*/g, ' ')}`, { size: 6.8, align: 'c', color: GREY });
 }
 
-export function renderInvoices(invs) { const d = new Doc(); for (const v of invs) { d.add(); page(d, v); } return d.build(); }
+// ---- Modèle « Pro » : en-tête marine + accent doré, colonnes sans cadres, panneau de total ----
+const NAVY = [0.043, 0.145, 0.271], GOLD = [0.78, 0.635, 0.29], SOFT = [0.91, 0.94, 0.97], WHITE = [1, 1, 1], PALE = [0.78, 0.84, 0.93], MUTED = [0.45, 0.5, 0.58];
+
+function pagePro(d, v) {
+  const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim();
+  d.rect(0, 0, 595, 128, NAVY); d.rect(0, 128, 595, 5, GOLD);
+  let nx = 40;
+  if (LOGO) { d.rrect(40, 30, 68, 68, 8, WHITE); const h = 60, w = h * LOGO.w / LOGO.h; d.image(40 + (68 - w) / 2, 34, w, h); nx = 124; }
+  d.text(nx, 54, name.toUpperCase(), { size: 15, bold: true, color: WHITE });
+  d.text(nx, 70, 'Auto-entrepreneur', { size: 9, color: PALE });
+  d.text(nx, 84, `ICE : ${e.ice}`, { size: 9, color: PALE });
+  if (e.identifiantFiscal) d.text(nx, 97, `IF : ${e.identifiantFiscal}`, { size: 9, color: PALE });
+  d.text(555, 66, 'FACTURE', { size: 28, bold: true, align: 'r', color: WHITE });
+  d.text(555, 86, `N° ${v.number}`, { size: 11, bold: true, align: 'r', color: GOLD });
+  d.text(555, 102, `Date : ${fmtDate(v.date)}`, { size: 9.5, align: 'r', color: PALE });
+
+  const col = (x, label, title, lines) => {
+    d.text(x, 166, label, { size: 8, bold: true, color: GOLD }); d.line(x, 172, x + 240, 172, GOLD, 1);
+    let y = 176; for (const t of d.wrap(title, 240, 11, true)) { y += 15; d.text(x, y, t, { size: 11, bold: true, color: NAVY }); }
+    for (const l of lines) for (const w of d.wrap(l, 240, 9.5)) { y += 14; d.text(x, y, w, { size: 9.5, color: TXT }); }
+  };
+  col(40, 'ÉMETTEUR', name, [e.adresse, e.cin && `CNIE : ${e.cin}`, e.telephone && `Tél : ${e.telephone}`, e.email].filter(Boolean));
+  col(315, 'FACTURÉ À', c.nom, [c.adresse, c.ice && `ICE : ${c.ice}`].filter(Boolean));
+
+  d.rrect(40, 298, 515, 28, 5, SOFT);
+  d.text(54, 316, 'PÉRIODE DE FACTURATION', { size: 8, bold: true, color: MUTED });
+  d.text(185, 316, `du ${fmtDate(v.periodStart)} au ${fmtDate(v.periodEnd)}`, { size: 10, bold: true, color: NAVY });
+
+  d.rect(40, 348, 515, 26, NAVY);
+  const hd = { size: 8.5, bold: true, color: WHITE };
+  d.text(54, 365, 'DESCRIPTION', hd); d.text(385, 365, 'QUANTITÉ', { ...hd, align: 'c' }); d.text(541, 365, 'MONTANT', { ...hd, align: 'r' });
+  const lines = d.wrap(v.description, 270, 10);
+  lines.forEach((l, i) => d.text(54, 397 + i * 14, l, { size: 10, color: TXT }));
+  d.text(385, 397, `${String(v.jours).replace('.', ',')} jour(s)`, { size: 10, align: 'c', color: TXT });
+  d.text(541, 397, `${fmtPlain(v.montant)} MAD`, { size: 10, bold: true, align: 'r', color: NAVY });
+  const ly = 397 + lines.length * 14 + 10; d.line(40, ly, 555, ly, [0.85, 0.87, 0.91], 1);
+
+  const ty = Math.max(ly + 24, 448);
+  d.rrect(345, ty, 210, 66, 8, NAVY);
+  d.text(360, ty + 22, 'TOTAL À PAYER', { size: 8.5, bold: true, color: GOLD });
+  d.text(541, ty + 52, `${fmtPlain(v.montant)} MAD`, { size: 19, bold: true, align: 'r', color: WHITE });
+  d.text(40, ty + 22, 'Arrêtée la présente facture à la somme de', { size: 8.5, color: MUTED });
+  d.wrap(montantEnLettres(v.montant), 285, 10, true).forEach((l, i) => d.text(40, ty + 40 + i * 14, l, { size: 10, bold: true, italic: true, color: NAVY }));
+  d.text(40, ty + 96, v.legal, { size: 8, italic: true, color: MUTED });
+
+  d.text(40, 660, `Fait à ${v.city || 'Casablanca'}, le ${fmtDate(v.date)}`, { size: 9.5, color: TXT });
+  d.text(470, 660, 'Signature', { size: 8.5, align: 'c', color: MUTED });
+  d.line(385, 725, 555, 725, [0.6, 0.65, 0.72], 1);
+  d.text(470, 740, name, { size: 9.5, bold: true, align: 'c', color: NAVY });
+
+  d.rect(0, 796, 595, 2, GOLD); d.rect(0, 798, 595, 44, NAVY);
+  const info = [`Auto-Entrepreneur : ${name}`, e.cin && `CNIE : ${e.cin}`, e.telephone && `Tél: ${e.telephone}`, `ICE: ${e.ice}`, e.identifiantFiscal && `IF: ${e.identifiantFiscal}`].filter(Boolean).join(' | ');
+  d.text(297, 817, info, { size: 7, align: 'c', color: PALE });
+  if (e.adresse) d.text(297, 828, `Adresse : ${e.adresse.replace(/\s*\n\s*/g, ' ')}`, { size: 7, align: 'c', color: PALE });
+}
+
+export const MODELS = { classique: pageClassic, pro: pagePro };
+export function renderInvoices(invs) { const d = new Doc(); for (const v of invs) { d.add(); (MODELS[v.model] || pageClassic)(d, v); } return d.build(); }

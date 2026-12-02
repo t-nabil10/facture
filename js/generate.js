@@ -1,7 +1,7 @@
 import * as db from './database.js';
 import { esc, toast } from './ui.js';
 import { MONTHS, makeDrafts, dupKey, fmtMAD, fmtDate, monthsRange, parseMonth, pad } from './invoice-logic.js';
-import { createInvoices, showPdf, getDateOpts, dateSelectsHTML } from './invoices.js';
+import { createInvoices, showPdf, getDateOpts, dateSelectsHTML, getModel, modelSelectHTML } from './invoices.js';
 
 const nowMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const full = e => `${e.nom} ${e.prenom}`.trim();
@@ -24,7 +24,7 @@ export async function renderGenerate(root) {
     <div><label for="e">Entrepreneur</label><select id="e">${es.map(e => opt(e.id, full(e))).join('')}</select></div>
     <div><label for="g">Groupe</label><select id="g"></select></div>
     <div><label for="c">Client</label><select id="c">${cs.map(c => opt(c.id, c.nom)).join('')}</select></div>
-    <div><label for="m">Mois</label><input id="m" type="month" value="${nowMonth()}" required></div>${dateSelectsHTML(await getDateOpts())}</div>
+    <div><label for="m">Mois</label><input id="m" type="month" value="${nowMonth()}" required></div>${dateSelectsHTML(await getDateOpts())}${modelSelectHTML(await getModel())}</div>
     <p id="info" style="color:var(--muted)"></p><div class="foot"><button class="btn p">Générer et prévisualiser</button></div></form>`;
   const $ = id => root.querySelector('#' + id);
   const fillGroups = () => {
@@ -39,7 +39,7 @@ export async function renderGenerate(root) {
     const e = es.find(x => x.id === $('e').value), c = cs.find(x => x.id === $('c').value), g = gs.find(x => x.id === $('g').value);
     if (!g) return toast('Choisissez un groupe.', true);
     const { y, m } = parseMonth($('m').value);
-    const { created, skipped } = await createInvoices(makeDrafts(e, c, g, y, m, { dateMi: $('dm').value, dateFin: $('df').value }));
+    const { created, skipped } = await createInvoices(makeDrafts(e, c, g, y, m, { dateMi: $('dm').value, dateFin: $('df').value }), { model: $('md').value });
     if (!created.length) return toast('Aucune facture créée : elles existent déjà pour cette période.', true);
     if (skipped.length) toast(`${skipped.length} facture(s) déjà existante(s) ignorée(s).`);
     toast(`${created.length} facture(s) créée(s).`);
@@ -54,7 +54,7 @@ export async function renderMass(root) {
     <div class="fg"><div class="full"><label>Entrepreneurs</label><div id="es">${es.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" checked> ${esc(full(e))}</label>`).join('')}</div></div>
     <div class="full"><label>Groupes</label><div id="gs"></div></div>
     <div><label for="m">Mois de départ</label><input id="m" type="month" value="${nowMonth()}"></div>
-    <div><label for="n">Nombre de mois</label><input id="n" type="number" min="1" max="24" value="1"></div>${dateSelectsHTML(await getDateOpts())}</div>
+    <div><label for="n">Nombre de mois</label><input id="n" type="number" min="1" max="24" value="1"></div>${dateSelectsHTML(await getDateOpts())}${modelSelectHTML(await getModel())}</div>
     <div class="foot"><button class="btn p" id="calc">Calculer le récapitulatif</button></div></div><div id="recap"></div>`;
   const $ = id => root.querySelector('#' + id), ids = sel => [...root.querySelectorAll(sel + ' input:checked')].map(i => i.value);
   const drawGroups = () => {
@@ -82,7 +82,7 @@ export async function renderMass(root) {
     const go = $('go'); if (!go) return;
     go.onclick = async () => {
       go.disabled = true;
-      const { created, skipped } = await createInvoices(news.map(r => r.d));
+      const { created, skipped } = await createInvoices(news.map(r => r.d), { model: $('md').value });
       $('recap').innerHTML = `<div class="card"><p class="ok"><b>${created.length}</b> facture(s) créée(s)${skipped.length ? `, ${skipped.length} doublon(s) ignoré(s)` : ''}. Retrouvez-les dans l'<a href="#historique">historique</a>.</p></div>`;
       if (created.length) showPdf(created, `factures_${$('m').value}_${created.length}.pdf`);
     };
