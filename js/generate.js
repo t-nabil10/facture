@@ -7,14 +7,19 @@ const nowMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 const full = e => `${e.nom} ${e.prenom}`.trim();
 const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
 
+function checklist(es, cs, gs, all) {
+  const row = (n, label, href, add, extra = '') => `<li class="${n ? 'ok' : 'warn'}">${n ? '✓' : '✗'} <b>${n}</b> ${label}${extra} ${n ? '' : `— <a href="#${href}">${add}</a>`}</li>`;
+  const inactive = all.length - gs.length;
+  return `<div class="card"><p><b>Il manque encore des éléments pour générer des factures :</b></p><ul style="list-style:none;padding:0;line-height:2">${row(es.length, 'entrepreneur(s)', 'entrepreneurs', 'ajouter un entrepreneur')}${row(cs.length, 'client(s)', 'clients', 'ajouter un client')}${row(gs.length, 'groupe(s) actif(s)', 'groupes', 'ajouter un groupe', inactive ? ` (${inactive} inactif(s))` : '')}</ul></div>`;
+}
 async function load() {
   const [es, cs, gs] = await Promise.all(['entrepreneurs', 'clients', 'groups'].map(db.getAll));
-  return { es: es.sort((a, b) => full(a).localeCompare(full(b))), cs: cs.sort((a, b) => a.nom.localeCompare(b.nom)), gs: gs.filter(g => g.actif !== 'non') };
+  return { all: gs, es: es.sort((a, b) => full(a).localeCompare(full(b))), cs: cs.sort((a, b) => a.nom.localeCompare(b.nom)), gs: gs.filter(g => g.actif !== 'non') };
 }
 
 export async function renderGenerate(root) {
-  const { es, cs, gs } = await load();
-  if (!es.length || !cs.length || !gs.length) { root.innerHTML = '<div class="card empty">Créez d\'abord au moins un entrepreneur, un client et un groupe actif.</div>'; return; }
+  const { es, cs, gs, all } = await load();
+  if (!es.length || !cs.length || !gs.length) { root.innerHTML = checklist(es, cs, gs, all); return; }
   root.innerHTML = `<form class="card" id="f"><div class="fg">
     <div><label for="e">Entrepreneur</label><select id="e">${es.map(e => opt(e.id, full(e))).join('')}</select></div>
     <div><label for="g">Groupe</label><select id="g"></select></div>
@@ -43,8 +48,8 @@ export async function renderGenerate(root) {
 }
 
 export async function renderMass(root) {
-  const { es, cs, gs } = await load();
-  if (!es.length || !gs.length) { root.innerHTML = '<div class="card empty">Créez d\'abord des entrepreneurs, des clients et des groupes.</div>'; return; }
+  const { es, cs, gs, all } = await load();
+  if (!es.length || !gs.length) { root.innerHTML = checklist(es, cs, gs, all); return; }
   root.innerHTML = `<div class="card"><h3>1. Sélection</h3>
     <div class="fg"><div class="full"><label>Entrepreneurs</label><div id="es">${es.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" checked> ${esc(full(e))}</label>`).join('')}</div></div>
     <div class="full"><label>Groupes</label><div id="gs"></div></div>
