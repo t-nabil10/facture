@@ -28,3 +28,37 @@ export function makeDrafts(e, c, g, y, m) {
     client: pick(c, ['nom','ice','adresse','telephone','email']),
   }));
 }
+
+export const fmtPlain = n => Number(n).toFixed(2);
+
+// Montant en lettres (français), ex. 3000 -> "TROIS MILLE dirhams"
+const U = ['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+const T = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante'];
+function b100(n, fin) {
+  if (n < 20) return U[n];
+  const t = Math.floor(n / 10), u = n % 10;
+  if (t === 7) return 'soixante' + (u === 1 ? ' et ' : '-') + U[10 + u];
+  if (t === 9) return 'quatre-vingt-' + U[10 + u];
+  if (t === 8) return u ? 'quatre-vingt-' + U[u] : (fin ? 'quatre-vingts' : 'quatre-vingt');
+  return u === 0 ? T[t] : T[t] + (u === 1 ? ' et ' : '-') + U[u];
+}
+function b1000(n, fin) {
+  const h = Math.floor(n / 100), r = n % 100;
+  if (!h) return b100(r, fin);
+  if (h === 1) return 'cent' + (r ? ' ' + b100(r, fin) : '');
+  return U[h] + ' cent' + (r ? ' ' + b100(r, fin) : (fin ? 's' : ''));
+}
+export function enLettres(n) {
+  if (n === 0) return 'zéro';
+  const m = Math.floor(n / 1e6), k = Math.floor((n % 1e6) / 1000), r = n % 1000, out = [];
+  if (m) out.push(b1000(m, false) + ' million' + (m > 1 ? 's' : ''));
+  if (k) out.push(k === 1 ? 'mille' : b1000(k, false) + ' mille');
+  if (r) out.push(b1000(r, true));
+  return out.join(' ');
+}
+export function montantEnLettres(amount) {
+  const t = Math.round(Number(amount) * 100), dh = Math.floor(t / 100), c = t % 100;
+  let s = enLettres(dh).toUpperCase() + (dh > 1 ? ' dirhams' : ' dirham');
+  if (c) s += ' et ' + enLettres(c).toUpperCase() + (c > 1 ? ' centimes' : ' centime');
+  return s;
+}

@@ -1,11 +1,12 @@
 import * as db from './database.js';
 import { toast } from './ui.js';
-import { DEFAULT_LEGAL, getLegal } from './invoices.js';
-// Lot 2 : mentions légales. Les réglages de sauvegarde GitHub arrivent au lot 3.
+import { DEFAULT_LEGAL, getLegal, getCity } from './invoices.js';
+// Mentions légales et ville (« Fait à … »). Les factures déjà créées gardent leur texte d'origine.
 export async function renderSettings(root) {
-  root.innerHTML = `<form class="card" id="f"><label for="l"><b>Mentions légales</b> (imprimées en bas de chaque facture ; les factures déjà créées gardent leur texte d'origine)</label>
-    <textarea id="l" rows="6"></textarea><div class="foot"><button type="button" class="btn" id="d">Texte par défaut</button><button class="btn p">Enregistrer</button></div></form>`;
-  const l = root.querySelector('#l'); l.value = await getLegal();
+  root.innerHTML = `<form class="card" id="f"><div class="fg"><div class="full"><label for="c">Ville (« Fait à … »)</label><input id="c" required></div>
+    <div class="full"><label for="l">Mention légale (imprimée sous le total)</label><textarea id="l" rows="3"></textarea></div></div>
+    <div class="foot"><button type="button" class="btn" id="d">Texte par défaut</button><button class="btn p">Enregistrer</button></div></form>`;
+  const l = root.querySelector('#l'), c = root.querySelector('#c'); l.value = await getLegal(); c.value = await getCity();
   root.querySelector('#d').onclick = () => { l.value = DEFAULT_LEGAL; };
-  root.querySelector('#f').onsubmit = async e => { e.preventDefault(); await db.put('settings', { key: 'legal', value: l.value.trim() }); toast('Mentions légales enregistrées.'); };
+  root.querySelector('#f').onsubmit = async e => { e.preventDefault(); await db.put('settings', { key: 'legal', value: l.value.trim() }); await db.put('settings', { key: 'city', value: c.value.trim() }); toast('Paramètres enregistrés.'); };
 }

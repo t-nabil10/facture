@@ -4,13 +4,14 @@ import { renderInvoices } from './pdf-generator.js';
 import { modal, esc } from './ui.js';
 import { download } from './csv.js';
 
-export const DEFAULT_LEGAL = "Auto-entrepreneur — Dispensé de TVA (article 91-IV du CGI, chiffre d'affaires inférieur au seuil légal). Paiement à réception de la facture. Toute somme non payée à l'échéance pourra donner lieu à des pénalités de retard.";
+export const DEFAULT_LEGAL = "Facture établie par auto-entrepreneur - Exonérée de TVA (Art. 91 CGI)";
+export const getCity = async () => (await db.get('settings', 'city'))?.value || 'Casablanca';
 export const getLegal = async () => (await db.get('settings', 'legal'))?.value ?? DEFAULT_LEGAL;
 
 // Crée les factures : ignore les doublons, attribue des numéros chronologiques par entrepreneur et par mois.
 // Le compteur est écrit AVANT la facture : un numéro attribué n'est jamais réutilisé, même après suppression.
 export async function createInvoices(drafts) {
-  const legal = await getLegal(), all = await db.getAll('invoices');
+  const legal = await getLegal(), city = await getCity(), all = await db.getAll('invoices');
   const keys = new Set(all.map(dupKey)), used = new Set(all.map(i => `${i.entrepreneurId}|${i.number}`));
   const created = [], skipped = [];
   for (const d of [...drafts].sort((a, b) => a.date.localeCompare(b.date))) {
@@ -19,7 +20,7 @@ export async function createInvoices(drafts) {
     let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
     do { n++; number = formatNumber(d.year, d.month, n); } while (used.has(`${d.entrepreneurId}|${number}`));
     await db.put('counters', { key: ck, value: n });
-    created.push(await db.put('invoices', { ...d, number, legal }));
+    created.push(await db.put('invoices', { ...d, number, legal, city }));
     keys.add(dupKey(d)); used.add(`${d.entrepreneurId}|${number}`);
   }
   return { created, skipped };

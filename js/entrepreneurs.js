@@ -13,7 +13,7 @@ export const renderEntrepreneurs = createModule({
     { key: 'adresse', label: 'Adresse', full: true },
     { key: 'identifiantFiscal', label: 'Identifiant fiscal (IF)' },
     { key: 'numeroAE', label: "N° carte auto-entrepreneur" },
-    { key: 'cin', label: 'CIN' },
+    { key: 'cin', label: 'CNIE' },
     { key: 'rib', label: 'RIB' },
   ],
   dupCheck: (d, cur, all) => all.some(r => r.id !== cur?.id && r.ice === d.ice) ? 'Doublon : un entrepreneur avec cet ICE existe déjà.' : '',

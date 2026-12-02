@@ -7,6 +7,7 @@ import { renderDashboard } from './dashboard.js';
 import { renderGenerate, renderMass } from './generate.js';
 import { renderHistory } from './history.js';
 import { renderSettings } from './settings.js';
+import { setLogo } from './pdf-generator.js';
 import { renderBackup } from './backup-page.js';
 import { initBackupEngine, getStatus } from './github-backup.js';
 import { startupCheck } from './restore-manager.js';
@@ -52,4 +53,22 @@ function bkState() {
 addEventListener('sync-needed', () => startupCheck()); addEventListener('backup-status', bkState); addEventListener('data-restored', route); bkState();
 addEventListener('online', () => { netState(); startupCheck(); }); addEventListener('offline', () => { netState(); bkState(); });
 netState();
-openDB().then(async () => { await route(); initBackupEngine(); startupCheck(); }).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
+openDB().then(async () => { try { setLogo(new Uint8Array(await (await fetch('icons/logo-ae.jpg')).arrayBuffer())); } catch {} await route(); initBackupEngine(); startupCheck(); }).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
+
+
+// ---- PWA : service worker + notification de mise à jour ----
+function updateBanner(reg) {
+  if (document.getElementById('upd')) return;
+  const b = document.createElement('div'); b.id = 'upd'; b.setAttribute('role', 'status');
+  b.innerHTML = 'Une nouvelle version est disponible. <button class="btn s p">Mettre à jour</button>';
+  b.querySelector('button').onclick = () => reg.waiting && reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  document.body.append(b);
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('service-worker.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) updateBanner(reg);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) updateBanner(reg); }); });
+    setInterval(() => reg.update().catch(() => {}), 3600000);
+  }).catch(e => console.warn('Service worker non enregistré :', e));
+  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+}
