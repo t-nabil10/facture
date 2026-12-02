@@ -8,10 +8,13 @@ Entrepreneurs, clients, groupes de facturation · génération individuelle et e
 
 ## Règles de facturation
 - Montant et nombre de jours d'un groupe = valeurs **par facture**. « Mi-mois et fin de mois » = 2 factures par mois (1–15 et 16–fin).
-- Date de facture = fin de la période (15 du mois, ou dernier jour du mois). La ville (« Fait à … ») et la mention légale se règlent dans **Paramètres**.
+- Date de facture : mi-mois = le **14 ou le 15** ; fin de mois = dernier jour du mois, ou le **14 / 15 du mois suivant**. Valeurs par défaut dans **Paramètres**, modifiables à chaque génération. Le numéro suit le mois de la **date** de facture (ex. facture du 15/01 → `F-AAAA-01-001`). La ville (« Fait à … ») et la mention légale se règlent aussi dans **Paramètres**.
 - La génération en masse utilise le **client par défaut** défini sur chaque groupe.
 - Les factures conservent une copie des informations entrepreneur/client au moment de la création.
 - Numéros : un compteur par entrepreneur et par mois ; un numéro supprimé n'est jamais réattribué.
+
+## Import CSV
+Boutons **Modèle CSV**, **Importer CSV** et **Exporter CSV** sur les pages Entrepreneurs et Clients. Séparateur `;` (ou `,`), encodage UTF-8. La première ligne contient les en-têtes (libellés du modèle). Obligatoires : Nom, Prénom, ICE (entrepreneurs) ; Nom (clients). L'ICE doit avoir 15 chiffres ; les doublons (même ICE) et les lignes invalides sont ignorés et comptés dans le bilan. Excel supprime les 0 du début : l'import les rétablit pour l'ICE et le téléphone (ex. 648403812 → 0648403812). Supprimez la ligne d'exemple du modèle avant d'importer vos données.
 
 ## 1. Déploiement sur GitHub Pages (code public)
 1. Créez un dépôt **public** `facturation-app` sur GitHub.

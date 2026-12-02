@@ -19,10 +19,17 @@ export const monthsRange = (y, m, count) => Array.from({ length: count }, (_, i)
 export const parseMonth = v => { const [y, m] = String(v).split('-').map(Number); return { y, m }; };
 const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k] ?? '']));
 
-export function makeDrafts(e, c, g, y, m) {
+// Date de facture : mi-mois = le 14 ou le 15 ; fin de mois = dernier jour, ou le 14/15 du mois suivant.
+export function invoiceDate(slice, y, m, { dateMi = '15', dateFin = 'last' } = {}) {
+  if (slice === 'mi') return iso(y, m, Number(dateMi));
+  if (dateFin === 'last') return iso(y, m, new Date(y, m, 0).getDate());
+  return iso(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, Number(dateFin));
+}
+
+export function makeDrafts(e, c, g, y, m, opt = {}) {
   return periodsFor(g.type, y, m).map(p => ({
     entrepreneurId: e.id, clientId: c.id, groupId: g.id, year: y, month: m, slice: p.slice,
-    periodStart: p.start, periodEnd: p.end, date: p.end, description: g.description,
+    periodStart: p.start, periodEnd: p.end, date: invoiceDate(p.slice, y, m, opt), description: g.description,
     jours: Number(g.jours), montant: Number(g.montant), prixUnitaire: Math.round(g.montant / g.jours * 100) / 100,
     entrepreneur: pick(e, ['nom','prenom','ice','adresse','telephone','email','identifiantFiscal','numeroAE','cin','rib']),
     client: pick(c, ['nom','ice','adresse','telephone','email']),

@@ -8,7 +8,7 @@ export const iceError = v => (v && !/^\d{15}$/.test(v)) ? "L'ICE doit contenir e
 const norm = s => String(s ?? '').trim().toLowerCase();
 
 export function createModule(cfg) {
-  const { store, singular, fields, searchKeys, csv = false, dupCheck = () => '', beforeDelete = async () => '' } = cfg;
+  const { store, singular, sample, fields, searchKeys, csv = false, dupCheck = () => '', beforeDelete = async () => '' } = cfg;
 
   return async function render(root) {
     const opts = {};
@@ -23,7 +23,7 @@ export function createModule(cfg) {
       <div class="bar">
         <input class="grow" id="q" type="search" placeholder="Rechercher…" aria-label="Rechercher">
         <button class="btn p" id="add">Ajouter ${esc(singular)}</button>
-        ${csv ? `<button class="btn" id="imp">Importer CSV</button><button class="btn" id="exp">Exporter CSV</button>
+        ${csv ? `<button class="btn" id="tpl">Modèle CSV</button><button class="btn" id="imp">Importer CSV</button><button class="btn" id="exp">Exporter CSV</button>
         <input type="file" id="file" accept=".csv,text/csv" hidden>` : ''}
       </div>
       <div class="tw" id="list"></div>`;
@@ -87,6 +87,7 @@ export function createModule(cfg) {
     if (csv) {
       const cols = fields.map(f => ({ key: f.key, label: f.label }));
       root.querySelector('#exp').onclick = () => rows.length ? download(`${store}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows, cols)) : toast('Rien à exporter.', true);
+      root.querySelector('#tpl').onclick = () => download(`modele-import-${store}.csv`, toCSV([sample], cols));
       const file = root.querySelector('#file');
       root.querySelector('#imp').onclick = () => file.click();
       file.onchange = async () => {
@@ -98,7 +99,7 @@ export function createModule(cfg) {
         for (const line of parsed) {
           const data = {};
           for (const [h, v] of Object.entries(line)) { const k = byKey[norm(h)] || byLabel[norm(h)]; if (k) data[k] = v; }
-          for (const x of fields) data[x.key] ??= '';
+          for (const x of fields) { data[x.key] ??= ''; if (x.pad && /^\d+$/.test(data[x.key]) && data[x.key].length < x.pad && data[x.key].length >= x.pad - 2) data[x.key] = data[x.key].padStart(x.pad, '0'); } // Excel supprime les 0 initiaux
           if (validate(data, null, pool)) { (dupCheck(data, null, pool) ? dup++ : bad++); continue; }
           const saved = await db.put(store, data); pool.push(saved); ok++;
         }

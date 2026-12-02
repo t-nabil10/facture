@@ -1,7 +1,7 @@
 import * as db from './database.js';
 import { esc, toast } from './ui.js';
 import { MONTHS, makeDrafts, dupKey, fmtMAD, fmtDate, monthsRange, parseMonth, pad } from './invoice-logic.js';
-import { createInvoices, showPdf } from './invoices.js';
+import { createInvoices, showPdf, getDateOpts, dateSelectsHTML } from './invoices.js';
 
 const nowMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const full = e => `${e.nom} ${e.prenom}`.trim();
@@ -19,7 +19,7 @@ export async function renderGenerate(root) {
     <div><label for="e">Entrepreneur</label><select id="e">${es.map(e => opt(e.id, full(e))).join('')}</select></div>
     <div><label for="g">Groupe</label><select id="g"></select></div>
     <div><label for="c">Client</label><select id="c">${cs.map(c => opt(c.id, c.nom)).join('')}</select></div>
-    <div><label for="m">Mois</label><input id="m" type="month" value="${nowMonth()}" required></div></div>
+    <div><label for="m">Mois</label><input id="m" type="month" value="${nowMonth()}" required></div>${dateSelectsHTML(await getDateOpts())}</div>
     <p id="info" style="color:var(--muted)"></p><div class="foot"><button class="btn p">Générer et prévisualiser</button></div></form>`;
   const $ = id => root.querySelector('#' + id);
   const fillGroups = () => {
@@ -34,7 +34,7 @@ export async function renderGenerate(root) {
     const e = es.find(x => x.id === $('e').value), c = cs.find(x => x.id === $('c').value), g = gs.find(x => x.id === $('g').value);
     if (!g) return toast('Choisissez un groupe.', true);
     const { y, m } = parseMonth($('m').value);
-    const { created, skipped } = await createInvoices(makeDrafts(e, c, g, y, m));
+    const { created, skipped } = await createInvoices(makeDrafts(e, c, g, y, m, { dateMi: $('dm').value, dateFin: $('df').value }));
     if (!created.length) return toast('Aucune facture créée : elles existent déjà pour cette période.', true);
     if (skipped.length) toast(`${skipped.length} facture(s) déjà existante(s) ignorée(s).`);
     toast(`${created.length} facture(s) créée(s).`);
@@ -49,7 +49,7 @@ export async function renderMass(root) {
     <div class="fg"><div class="full"><label>Entrepreneurs</label><div id="es">${es.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" checked> ${esc(full(e))}</label>`).join('')}</div></div>
     <div class="full"><label>Groupes</label><div id="gs"></div></div>
     <div><label for="m">Mois de départ</label><input id="m" type="month" value="${nowMonth()}"></div>
-    <div><label for="n">Nombre de mois</label><input id="n" type="number" min="1" max="24" value="1"></div></div>
+    <div><label for="n">Nombre de mois</label><input id="n" type="number" min="1" max="24" value="1"></div>${dateSelectsHTML(await getDateOpts())}</div>
     <div class="foot"><button class="btn p" id="calc">Calculer le récapitulatif</button></div></div><div id="recap"></div>`;
   const $ = id => root.querySelector('#' + id), ids = sel => [...root.querySelectorAll(sel + ' input:checked')].map(i => i.value);
   const drawGroups = () => {
@@ -66,7 +66,7 @@ export async function renderMass(root) {
     for (const { y: yy, m: mm } of monthsRange(y, m, n)) for (const g of gs.filter(g => gsel.has(g.id))) {
       const e = es.find(x => x.id === g.entrepreneurId), c = cs.find(x => x.id === g.clientId);
       if (!c) { rows.push({ g, e, status: 'sans client', mm, yy }); continue; }
-      for (const d of makeDrafts(e, c, g, yy, mm)) rows.push({ d, g, e, c, status: existing.has(dupKey(d)) ? 'doublon' : 'nouvelle' });
+      for (const d of makeDrafts(e, c, g, yy, mm, { dateMi: $('dm').value, dateFin: $('df').value })) rows.push({ d, g, e, c, status: existing.has(dupKey(d)) ? 'doublon' : 'nouvelle' });
     }
     const news = rows.filter(r => r.status === 'nouvelle'), total = news.reduce((s, r) => s + r.d.montant, 0);
     $('recap').innerHTML = `<div class="card"><h3>2. Récapitulatif</h3><div class="tw"><table><thead><tr><th>Entrepreneur</th><th>Groupe</th><th>Client</th><th>Période</th><th>Montant</th><th>Statut</th></tr></thead><tbody>` +

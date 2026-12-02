@@ -5,6 +5,9 @@ import { modal, esc } from './ui.js';
 import { download } from './csv.js';
 
 export const DEFAULT_LEGAL = "Facture établie par auto-entrepreneur - Exonérée de TVA (Art. 91 CGI)";
+export const getDateOpts = async () => ({ dateMi: (await db.get('settings', 'dateMi'))?.value || '15', dateFin: (await db.get('settings', 'dateFin'))?.value || 'last' });
+export const dateSelectsHTML = o => `<div><label for="dm">Date des factures mi-mois</label><select id="dm"><option value="14"${o.dateMi === '14' ? ' selected' : ''}>le 14</option><option value="15"${o.dateMi === '15' ? ' selected' : ''}>le 15</option></select></div>
+  <div><label for="df">Date des factures fin de mois</label><select id="df"><option value="last"${o.dateFin === 'last' ? ' selected' : ''}>dernier jour du mois</option><option value="14"${o.dateFin === '14' ? ' selected' : ''}>le 14 du mois suivant</option><option value="15"${o.dateFin === '15' ? ' selected' : ''}>le 15 du mois suivant</option></select></div>`;
 export const getCity = async () => (await db.get('settings', 'city'))?.value || 'Casablanca';
 export const getLegal = async () => (await db.get('settings', 'legal'))?.value ?? DEFAULT_LEGAL;
 
@@ -16,9 +19,9 @@ export async function createInvoices(drafts) {
   const created = [], skipped = [];
   for (const d of [...drafts].sort((a, b) => a.date.localeCompare(b.date))) {
     if (keys.has(dupKey(d))) { skipped.push(d); continue; }
-    const ck = `${d.entrepreneurId}|${d.year}-${pad(d.month)}`;
+    const [dy, dm] = d.date.split('-').map(Number), ck = `${d.entrepreneurId}|${dy}-${pad(dm)}`; // le numéro suit le mois de la DATE de facture
     let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
-    do { n++; number = formatNumber(d.year, d.month, n); } while (used.has(`${d.entrepreneurId}|${number}`));
+    do { n++; number = formatNumber(dy, dm, n); } while (used.has(`${d.entrepreneurId}|${number}`));
     await db.put('counters', { key: ck, value: n });
     created.push(await db.put('invoices', { ...d, number, legal, city }));
     keys.add(dupKey(d)); used.add(`${d.entrepreneurId}|${number}`);

@@ -19,9 +19,9 @@ export function parseCSV(text) {
   return clean.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
 }
 
-export function toCSV(rows, cols) {
+export function toCSV(rows, cols, sep = ';') {  // « ; » : s'ouvre correctement dans Excel en français
   const e = v => { v = String(v ?? ''); return /[",;\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  return '\uFEFF' + [cols.map(c => e(c.label)), ...rows.map(r => cols.map(c => e(r[c.key])))].map(r => r.join(',')).join('\r\n');
+  return '\uFEFF' + [cols.map(c => e(c.label)), ...rows.map(r => cols.map(c => e(r[c.key])))].map(r => r.join(sep)).join('\r\n');
 }
 
 export function download(name, content, type = 'text/csv;charset=utf-8') {

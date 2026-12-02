@@ -2,12 +2,13 @@ import { createModule, iceError } from './crud.js';
 const n = s => String(s ?? '').trim().toLowerCase();
 export const renderClients = createModule({
   store: 'clients', singular: 'un client', csv: true,
+  sample: { nom: 'SOCIÉTÉ EXEMPLE SARL', ice: '002345678000012', telephone: '0522000000', email: 'contact@exemple.ma', adresse: 'ZONE INDUSTRIELLE SIDI MAAROUF CASABLANCA' },
   sortOf: r => r.nom || '',
   searchKeys: ['nom', 'ice', 'email', 'telephone'],
   fields: [
     { key: 'nom', label: 'Nom ou raison sociale', required: true, list: true },
-    { key: 'ice', label: 'ICE', list: true, validate: iceError },
-    { key: 'telephone', label: 'Téléphone', list: true, type: 'tel' },
+    { key: 'ice', label: 'ICE', list: true, validate: iceError, pad: 15 },
+    { key: 'telephone', label: 'Téléphone', list: true, type: 'tel', pad: 10 },
     { key: 'email', label: 'Email', type: 'email', list: true },
     { key: 'adresse', label: 'Adresse', full: true },
   ],
