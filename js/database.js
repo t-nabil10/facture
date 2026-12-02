@@ -53,3 +53,35 @@ export async function del(store, id, { silent = false } = {}) {
   await tx(store, 'readwrite', o => o.delete(id));
   if (!silent && !NO_TOUCH.has(store)) await touch();
 }
+
+// ---- Lot 3 : export/restauration atomiques et métadonnées ----
+export const DATA_STORES = ['entrepreneurs','clients','groups','invoices','counters','settings'];
+const ID = r => r.id ?? r.key;
+
+// Lecture cohérente (une seule transaction). La config GitHub (token) n'est JAMAIS exportée.
+export async function exportAll() {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(DATA_STORES, 'readonly'), reqs = DATA_STORES.map(s => [s, t.objectStore(s).getAll()]);
+    t.oncomplete = () => { const out = {}; for (const [s, r] of reqs) out[s] = r.result.sort((a, b) => String(ID(a)).localeCompare(String(ID(b)))); out.settings = out.settings.filter(x => x.key !== 'github'); res(out); };
+    t.onerror = t.onabort = () => rej(t.error);
+  });
+}
+
+// Remplacement ATOMIQUE : tout ou rien (une seule transaction). La config GitHub locale est conservée.
+export async function replaceAll(data) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(DATA_STORES, 'readwrite');
+    for (const s of DATA_STORES) {
+      const o = t.objectStore(s);
+      if (s === 'settings') { const kr = o.getAllKeys(); kr.onsuccess = () => { for (const k of kr.result) if (k !== 'github') o.delete(k); for (const r of data.settings) if (r.key !== 'github') o.put(r); }; }
+      else { o.clear(); for (const r of data[s]) o.put(r); }
+    }
+    t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error || new Error('Transaction annulée'));
+  });
+}
+
+export const getMeta = async k => (await get('meta', k))?.value;
+export const setMeta = (k, value) => put('meta', { key: k, value }, { silent: true });
+export async function deviceId() { let d = await getMeta('deviceId'); if (!d) { d = crypto.randomUUID(); await setMeta('deviceId', d); } return d; }

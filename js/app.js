@@ -7,6 +7,9 @@ import { renderDashboard } from './dashboard.js';
 import { renderGenerate, renderMass } from './generate.js';
 import { renderHistory } from './history.js';
 import { renderSettings } from './settings.js';
+import { renderBackup } from './backup-page.js';
+import { initBackupEngine, getStatus } from './github-backup.js';
+import { startupCheck } from './restore-manager.js';
 
 const ROUTES = {
   dashboard: ['Tableau de bord', renderDashboard],
@@ -16,8 +19,9 @@ const ROUTES = {
   generer: ['Génération individuelle', renderGenerate],
   masse: ['Génération en masse', renderMass],
   historique: ['Historique des factures', renderHistory],
+  sauvegarde: ['Sauvegarde et restauration', renderBackup],
   parametres: ['Paramètres', renderSettings],
-};  // Sauvegarde et restauration GitHub : lot 3.
+};
 
 const nav = document.getElementById('nav'), view = document.getElementById('view'), side = document.getElementById('side');
 nav.innerHTML = Object.entries(ROUTES).map(([k, [t]]) => `<a href="#${k}" data-k="${k}">${t}</a>`).join('');
@@ -39,6 +43,13 @@ function netState() {
 
 document.getElementById('burger').onclick = () => side.classList.toggle('open');
 addEventListener('hashchange', route);
-addEventListener('online', netState); addEventListener('offline', netState);
+const LBL = { saved: 'Sauvegardé', saving: 'Sauvegarde en cours…', pending: 'En attente', error: 'Erreur de sauvegarde', disabled: 'Sauvegarde non configurée' };
+function bkState() {
+  const s = getStatus(), el = document.getElementById('bk');
+  el.textContent = s.state === 'saved' ? `Sauvegardé${s.msg ? ' · ' + new Date(s.msg).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}` : s.state === 'pending' || s.state === 'error' ? `${LBL[s.state]} — ${s.msg}` : LBL[s.state];
+  el.dataset.s = s.state; el.title = s.msg;
+}
+addEventListener('sync-needed', () => startupCheck()); addEventListener('backup-status', bkState); addEventListener('data-restored', route); bkState();
+addEventListener('online', () => { netState(); startupCheck(); }); addEventListener('offline', () => { netState(); bkState(); });
 netState();
-openDB().then(route).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
+openDB().then(async () => { await route(); initBackupEngine(); startupCheck(); }).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
