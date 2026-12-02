@@ -14,6 +14,8 @@ export const renderGroups = createModule({
         const e = (await db.getAll('entrepreneurs')).sort((a, b) => a.nom.localeCompare(b.nom));
         return e.length ? e.map(x => ({ v: x.id, l: `${x.nom} ${x.prenom}` })) : [{ v: '', l: '— Créez d\'abord un entrepreneur —' }];
       } },
+    { key: 'clientId', label: 'Client par défaut (génération en masse)', list: true,
+      options: async () => [{ v: '', l: '— Aucun —' }, ...(await db.getAll('clients')).sort((a, b) => a.nom.localeCompare(b.nom)).map(c => ({ v: c.id, l: c.nom }))] },
     { key: 'type', label: 'Type de facturation', required: true, list: true, options: async () => BILLING_TYPES },
     { key: 'jours', label: 'Nombre de jours', type: 'number', step: '0.5', required: true, list: true,
       validate: v => Number(v) > 0 ? '' : 'Le nombre de jours doit être supérieur à 0.' },

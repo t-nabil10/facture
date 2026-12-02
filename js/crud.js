@@ -71,7 +71,7 @@ export function createModule(cfg) {
         <div class="err" id="err" role="alert"></div>
         <div class="foot"><button type="button" class="btn" id="cancel">Annuler</button><button class="btn p">Enregistrer</button></div></form>`;
       const m = modal(rec ? `Modifier ${singular}` : `Ajouter ${singular}`, body);
-      for (const f of fields) m.el.querySelector('#f_' + f.key).value = rec ? (rec[f.key] ?? '') : (f.def ?? '');
+      for (const f of fields) { const el = m.el.querySelector('#f_' + f.key); if (rec) el.value = rec[f.key] ?? ''; else if (f.def !== undefined) el.value = f.def; }
       m.el.querySelector('#cancel').onclick = m.close;
       m.el.querySelector('#f').addEventListener('submit', async e => {
         e.preventDefault();

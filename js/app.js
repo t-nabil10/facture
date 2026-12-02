@@ -3,19 +3,27 @@ import { toast } from './ui.js';
 import { renderEntrepreneurs } from './entrepreneurs.js';
 import { renderClients } from './clients.js';
 import { renderGroups } from './groups.js';
+import { renderDashboard } from './dashboard.js';
+import { renderGenerate, renderMass } from './generate.js';
+import { renderHistory } from './history.js';
+import { renderSettings } from './settings.js';
 
-// Les pages Tableau de bord, Génération, Historique, Sauvegarde et Paramètres arrivent dans les lots suivants.
 const ROUTES = {
+  dashboard: ['Tableau de bord', renderDashboard],
   entrepreneurs: ['Entrepreneurs', renderEntrepreneurs],
   clients: ['Clients', renderClients],
   groupes: ['Groupes', renderGroups],
-};
+  generer: ['Génération individuelle', renderGenerate],
+  masse: ['Génération en masse', renderMass],
+  historique: ['Historique des factures', renderHistory],
+  parametres: ['Paramètres', renderSettings],
+};  // Sauvegarde et restauration GitHub : lot 3.
 
 const nav = document.getElementById('nav'), view = document.getElementById('view'), side = document.getElementById('side');
 nav.innerHTML = Object.entries(ROUTES).map(([k, [t]]) => `<a href="#${k}" data-k="${k}">${t}</a>`).join('');
 
 async function route() {
-  const k = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'entrepreneurs';
+  const k = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard';
   const [title, fn] = ROUTES[k];
   document.getElementById('page-title').textContent = title;
   document.title = `${title} — Facturation`;
