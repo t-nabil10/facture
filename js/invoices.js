@@ -10,13 +10,14 @@ export const dateSelectsHTML = o => `<div><label for="dm">Date des factures mi-m
   <div><label for="df">Date des factures fin de mois</label><select id="df"><option value="last"${o.dateFin === 'last' ? ' selected' : ''}>dernier jour du mois</option><option value="14"${o.dateFin === '14' ? ' selected' : ''}>le 14 du mois suivant</option><option value="15"${o.dateFin === '15' ? ' selected' : ''}>le 15 du mois suivant</option></select></div>`;
 export const getModel = async () => (await db.get('settings', 'model'))?.value || 'classique';
 export const modelSelectHTML = m => `<div><label for="md">Modèle de facture</label><select id="md"><option value="classique"${m === 'classique' ? ' selected' : ''}>Classique (modèle actuel)</option><option value="pro"${m === 'pro' ? ' selected' : ''}>Pro</option></select></div>`;
+export const getShowPeriod = async () => (await db.get('settings', 'showPeriod'))?.value || 'non';
 export const getCity = async () => (await db.get('settings', 'city'))?.value || 'Casablanca';
 export const getLegal = async () => (await db.get('settings', 'legal'))?.value ?? DEFAULT_LEGAL;
 
 // Crée les factures : ignore les doublons, attribue des numéros chronologiques par entrepreneur et par mois.
 // Le compteur est écrit AVANT la facture : un numéro attribué n'est jamais réutilisé, même après suppression.
 export async function createInvoices(drafts, { model } = {}) {
-  model = model || await getModel();
+  model = model || await getModel(); const showPeriod = await getShowPeriod();
   const legal = await getLegal(), city = await getCity(), all = await db.getAll('invoices');
   const keys = new Set(all.map(dupKey)), used = new Set(all.map(i => `${i.entrepreneurId}|${i.number}`));
   const created = [], skipped = [];
@@ -26,7 +27,7 @@ export async function createInvoices(drafts, { model } = {}) {
     let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
     do { n++; number = formatNumber(dy, dm, n); } while (used.has(`${d.entrepreneurId}|${number}`));
     await db.put('counters', { key: ck, value: n });
-    created.push(await db.put('invoices', { ...d, number, legal, city, model }));
+    created.push(await db.put('invoices', { ...d, number, legal, city, model, showPeriod }));
     keys.add(dupKey(d)); used.add(`${d.entrepreneurId}|${number}`);
   }
   return { created, skipped };

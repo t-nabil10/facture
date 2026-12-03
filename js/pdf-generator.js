@@ -3,7 +3,8 @@
 import { fmtPlain, fmtDate, montantEnLettres } from './invoice-logic.js';
 const W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const CP = { '’':0x92,'‘':0x91,'“':0x93,'”':0x94,'–':0x96,'—':0x97,'…':0x85,'€':0x80,'œ':0x9c,'Œ':0x8c };
-const tw = (s, size, bold) => { let w = 0; for (const ch of s) { const c = ch.charCodeAt(0); w += c >= 32 && c <= 126 ? W[c - 32] : ('îïìíÎÏ'.includes(ch) ? 278 : ch === 'ç' ? 500 : 556); } return w * size / 1000 * (bold ? 1.05 : 1); };
+const WB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]; // largeurs réelles Helvetica-Bold
+const tw = (s, size, bold) => { let w = 0; const T = bold ? WB : W; for (const ch of s) { const c = ch.charCodeAt(0); w += c >= 32 && c <= 126 ? T[c - 32] : ('îïìíÎÏ'.includes(ch) ? 278 : ch === 'ç' ? (bold ? 556 : 500) : bold ? (c >= 0xC0 && c <= 0xDF ? 700 : 580) : 556); } return w * size / 1000; };
 const enc = s => { let o = ''; for (const ch of s.replace(/[\u202f\u00a0]/g, ' ')) { const c = ch.charCodeAt(0); o += c < 256 ? ch : (CP[ch] !== undefined ? String.fromCharCode(CP[ch]) : '?'); } return o.replace(/[\\()]/g, m => '\\' + m); };
 
 // ---- logo JPEG (chargé une fois au démarrage par app.js) ----
@@ -104,7 +105,7 @@ function pageClassic(d, v) {
 const NAVY = [0.043, 0.145, 0.271], GOLD = [0.78, 0.635, 0.29], SOFT = [0.91, 0.94, 0.97], WHITE = [1, 1, 1], PALE = [0.78, 0.84, 0.93], MUTED = [0.45, 0.5, 0.58];
 
 function pagePro(d, v) {
-  const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim();
+  const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim(), showP = v.showPeriod === 'oui', dy = showP ? 0 : -48;
   d.rect(0, 0, 595, 128, NAVY); d.rect(0, 128, 595, 5, GOLD);
   let nx = 40;
   if (LOGO) { d.rrect(40, 30, 68, 68, 8, WHITE); const h = 60, w = h * LOGO.w / LOGO.h; d.image(40 + (68 - w) / 2, 34, w, h); nx = 124; }
@@ -124,20 +125,22 @@ function pagePro(d, v) {
   col(40, 'ÉMETTEUR', name, [e.adresse, e.cin && `CNIE : ${e.cin}`, e.telephone && `Tél : ${e.telephone}`, e.email].filter(Boolean));
   col(315, 'FACTURÉ À', c.nom, [c.adresse, c.ice && `ICE : ${c.ice}`].filter(Boolean));
 
-  d.rrect(40, 298, 515, 28, 5, SOFT);
-  d.text(54, 316, 'PÉRIODE DE FACTURATION', { size: 8, bold: true, color: MUTED });
-  d.text(185, 316, `du ${fmtDate(v.periodStart)} au ${fmtDate(v.periodEnd)}`, { size: 10, bold: true, color: NAVY });
+  if (showP) {
+    d.rrect(40, 298, 515, 28, 5, SOFT);
+    d.text(54, 316, 'PÉRIODE DE FACTURATION', { size: 8, bold: true, color: MUTED });
+    d.text(185, 316, `du ${fmtDate(v.periodStart)} au ${fmtDate(v.periodEnd)}`, { size: 10, bold: true, color: NAVY });
+  }
 
-  d.rect(40, 348, 515, 26, NAVY);
+  d.rect(40, 348 + dy, 515, 26, NAVY);
   const hd = { size: 8.5, bold: true, color: WHITE };
-  d.text(54, 365, 'DESCRIPTION', hd); d.text(385, 365, 'QUANTITÉ', { ...hd, align: 'c' }); d.text(541, 365, 'MONTANT', { ...hd, align: 'r' });
+  d.text(54, 365 + dy, 'DESCRIPTION', hd); d.text(385, 365 + dy, 'QUANTITÉ', { ...hd, align: 'c' }); d.text(541, 365 + dy, 'MONTANT', { ...hd, align: 'r' });
   const lines = d.wrap(v.description, 270, 10);
-  lines.forEach((l, i) => d.text(54, 397 + i * 14, l, { size: 10, color: TXT }));
-  d.text(385, 397, `${String(v.jours).replace('.', ',')} jour(s)`, { size: 10, align: 'c', color: TXT });
-  d.text(541, 397, `${fmtPlain(v.montant)} MAD`, { size: 10, bold: true, align: 'r', color: NAVY });
-  const ly = 397 + lines.length * 14 + 10; d.line(40, ly, 555, ly, [0.85, 0.87, 0.91], 1);
+  lines.forEach((l, i) => d.text(54, 397 + dy + i * 14, l, { size: 10, color: TXT }));
+  d.text(385, 397 + dy, `${String(v.jours).replace('.', ',')} jour(s)`, { size: 10, align: 'c', color: TXT });
+  d.text(541, 397 + dy, `${fmtPlain(v.montant)} MAD`, { size: 10, bold: true, align: 'r', color: NAVY });
+  const ly = 397 + dy + lines.length * 14 + 10; d.line(40, ly, 555, ly, [0.85, 0.87, 0.91], 1);
 
-  const ty = Math.max(ly + 24, 448);
+  const ty = Math.max(ly + 24, 448 + dy);
   d.rrect(345, ty, 210, 66, 8, NAVY);
   d.text(360, ty + 22, 'TOTAL À PAYER', { size: 8.5, bold: true, color: GOLD });
   d.text(541, ty + 52, `${fmtPlain(v.montant)} MAD`, { size: 19, bold: true, align: 'r', color: WHITE });
