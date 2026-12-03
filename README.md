@@ -10,6 +10,7 @@ Entrepreneurs, clients, groupes de facturation · génération individuelle et e
 - Montant et nombre de jours d'un groupe = valeurs **par facture**. « Mi-mois et fin de mois » = 2 factures par mois (1–15 et 16–fin).
 - Date de facture : mi-mois = le **14 ou le 15** ; fin de mois = dernier jour du mois, ou le **14 / 15 du mois suivant**. Valeurs par défaut dans **Paramètres**, modifiables à chaque génération. Le numéro suit le mois de la **date** de facture (ex. facture du 15/01 → `F-AAAA-01-001`). La ville (« Fait à … ») et la mention légale se règlent aussi dans **Paramètres**.
 - La génération en masse utilise le **client par défaut** défini sur chaque groupe.
+- **Deux modèles de PDF** : « Classique » (calqué sur votre modèle) et « Pro » (en-tête marine, accent doré, panneau de total), mêmes données. Modèle par défaut dans **Paramètres**, modifiable à chaque génération ; chaque facture garde le modèle choisi à sa création.
 - Les factures conservent une copie des informations entrepreneur/client au moment de la création.
 - Numéros : un compteur par entrepreneur et par mois ; un numéro supprimé n'est jamais réattribué.
 
