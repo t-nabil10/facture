@@ -1,17 +1,17 @@
 // Restauration : automatique au démarrage (règles de decideSync), manuelle, depuis fichier, annulation.
 import * as db from './database.js';
-import { makeBackup, parseBackup, validateBackup, decideSync, stable, sha256 } from './backup-core.js';
+import { makeBackup, parseBackup, validateBackup, decideSync, stable, sha256, normalizeData } from './backup-core.js';
 import * as gh from './github-backup.js';
 import { esc, toast, modal, confirmDlg } from './ui.js';
 import { download } from './csv.js';
 
 export const fmt = iso => new Date(iso).toLocaleString('fr-FR');
-const LABELS = { entrepreneurs: 'Entrepreneurs', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres' };
+const LABELS = { entrepreneurs: 'Entrepreneurs', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres', articles: 'Articles (stock)', stockMoves: 'Mouvements de stock' };
 const countsHtml = c => `<table style="min-width:0"><tbody>${Object.keys(LABELS).map(k => `<tr><td>${LABELS[k]}</td><td>${c[k] ?? 0}</td></tr>`).join('')}</tbody></table>`;
 
 async function localState() {
   const data = await db.exportAll();
-  return { data, checksum: await sha256(stable(data)), empty: ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters'].every(s => !data[s].length) };
+  return { data, checksum: await sha256(stable(data)), empty: ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters', 'articles'].every(s => !data[s].length) };
 }
 
 // Dernière sauvegarde distante VALIDE : backup-latest.json, sinon repli sur le fichier daté valide le plus récent.
@@ -30,7 +30,7 @@ export async function applyBackup(backup, { source, name = '', safety = true, ma
   const cur = await db.exportAll();
   if (safety) await db.setMeta('safety', { at: new Date().toISOString(), source, backup: await makeBackup(cur, { revision: (await db.getMeta('revision')) || 0, deviceId: await db.deviceId() }) });
   await db.replaceAll(backup.data);
-  if (await sha256(stable(await db.exportAll())) !== backup.checksum) {
+  if (await sha256(stable(await db.exportAll())) !== await sha256(stable(normalizeData(backup.data)))) {
     await db.replaceAll(cur); throw new Error('Vérification après restauration échouée : données locales rétablies.');
   }
   await db.setMeta('revision', backup.revision || 0); await db.setMeta('dirty', markDirty);
@@ -73,7 +73,7 @@ export async function startupCheck() {
     gh.setStatus('saving', 'Vérification des sauvegardes…');
     const remote = await fetchRemote(cfg); if (remote?.error) return gh.setStatus('error', remote.error);
     const ls = await localState();
-    const action = decideSync({ localEmpty: ls.empty, dirty: !!(await db.getMeta('dirty')), localChecksum: ls.checksum, syncedChecksum: await db.getMeta('syncedChecksum'), syncedAt: await db.getMeta('syncedAt'), remote: remote?.backup });
+    const action = decideSync({ localEmpty: ls.empty, dirty: !!(await db.getMeta('dirty')), localChecksum: (remote?.backup && ls.checksum === await sha256(stable(normalizeData(remote.backup.data)))) ? remote.backup.checksum : ls.checksum, syncedChecksum: await db.getMeta('syncedChecksum'), syncedAt: await db.getMeta('syncedAt'), remote: remote?.backup });
     if (remote?.warn) toast('backup-latest.json invalide : repli sur ' + remote.name, true);
     if (action === 'restore-empty' || action === 'update') {
       const rec = await applyBackup(remote.backup, { source: 'github-auto-' + action, name: remote.name });

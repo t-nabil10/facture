@@ -1,8 +1,8 @@
 // Couche IndexedDB. Chaque écriture "normale" incrémente la révision locale
 // (meta/revision) et marque les données comme non sauvegardées (meta/dirty) :
 // github-backup.js et restore-manager.js s'appuieront dessus (lot 3).
-const DB_NAME = 'facturation', VERSION = 1;
-export const STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','backupLog','restoreLog','meta'];
+const DB_NAME = 'facturation', VERSION = 2;
+export const STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','backupLog','restoreLog','meta','articles','stockMoves'];
 const KEYED = new Set(['settings','meta','counters']); // keyPath "key", sinon "id"
 const NO_TOUCH = new Set(['meta','backupLog','restoreLog']);
 let dbp;
@@ -55,7 +55,7 @@ export async function del(store, id, { silent = false } = {}) {
 }
 
 // ---- Lot 3 : export/restauration atomiques et métadonnées ----
-export const DATA_STORES = ['entrepreneurs','clients','groups','invoices','counters','settings'];
+export const DATA_STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','articles','stockMoves'];
 const ID = r => r.id ?? r.key;
 
 // Lecture cohérente (une seule transaction). La config GitHub (token) n'est JAMAIS exportée.
@@ -76,7 +76,7 @@ export async function replaceAll(data) {
     for (const s of DATA_STORES) {
       const o = t.objectStore(s);
       if (s === 'settings') { const kr = o.getAllKeys(); kr.onsuccess = () => { for (const k of kr.result) if (k !== 'github') o.delete(k); for (const r of data.settings) if (r.key !== 'github') o.put(r); }; }
-      else { o.clear(); for (const r of data[s]) o.put(r); }
+      else { o.clear(); for (const r of (data[s] || [])) o.put(r); }
     }
     t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error || new Error('Transaction annulée'));
   });

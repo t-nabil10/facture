@@ -6,6 +6,24 @@ Elle fonctionne hors ligne après le premier chargement et sauvegarde automatiqu
 ## Fonctions
 Entrepreneurs, clients, groupes de facturation · génération individuelle et en masse (récapitulatif, anti-doublons) · numérotation `F-AAAA-MM-001` par entrepreneur et par mois (jamais réutilisée) · PDF au modèle fourni (logo, montant en lettres, signature) · historique filtrable, export CSV, suppression journalisée · tableau de bord · sauvegarde GitHub automatique, restauration automatique, conflits, annulation · export/import JSON · installation sur Android, iPhone, Windows, macOS.
 
+## Facture commerciale (articles, TVA, HT / TTC)
+Menu **Facture commerciale** : émetteur (un entrepreneur), client, date, puis autant d'articles que nécessaire (désignation, quantité, prix unitaire HT, taux de TVA 20 / 14 / 10 / 7 / 0 %). Les totaux se calculent en direct : total HT, TVA **par taux**, total TTC et montant en lettres. Choix « Exonéré de TVA (auto-entrepreneur) » : pas de colonne TVA, TTC = HT.
+- Calcul : montant HT de la ligne = quantité × prix HT (arrondi à 2 décimales) ; TVA = base HT de chaque taux × taux ; TTC = HT + TVA. Vérifiez que les taux correspondent à votre situation fiscale.
+- Numérotation séparée : `FC-AAAA-MM-001` (compteur par entrepreneur et par mois de la date de facture, jamais réutilisé). Les factures commerciales apparaissent dans l'historique, le tableau de bord (montant = TTC), les sauvegardes et la restauration.
+- PDF : plusieurs pages automatiquement si beaucoup d'articles (en-tête de suite, totaux sur la dernière page). Conditions de paiement facultatives.
+- Limites : pas de remise ni de catalogue d'articles dans cette version ; une facture créée n'est pas modifiable (supprimez-la dans l'historique et recréez-la : son numéro ne sera pas réattribué).
+
+## Stock
+Menu **Stock** : catalogue d'articles (référence, désignation, unité, prix de vente HT, TVA, prix d'achat, seuil d'alerte), **entrées** (avec coût d'achat), **sorties**, **inventaire** (quantités comptées → écarts enregistrés), **historique par article**, export CSV.
+- **Valorisation au coût moyen pondéré (CMP)** : chaque entrée recalcule le coût moyen ; sorties, inventaires et retours se font au CMP courant. Le tableau affiche la valeur au coût et la valeur de vente HT.
+- **Alertes** : « Stock bas » (≤ seuil) et « Rupture » (≤ 0), aussi sur le tableau de bord.
+- **Lien avec les factures commerciales** : dans une ligne, choisissez un article du catalogue (désignation, prix et TVA se remplissent). Case **« Sortir automatiquement du stock »** cochée par défaut, décochable pour une facture. Stock insuffisant : avertissement (le stock peut devenir négatif après confirmation). À la suppression d'une facture, l'application propose de **remettre les articles en stock**.
+- Un article qui a des mouvements ne peut pas être supprimé (historique conservé). Les articles et mouvements sont inclus dans les sauvegardes GitHub/JSON ; les anciennes sauvegardes restent restaurables.
+- Les factures d'auto-entrepreneur (modèles Classique/Pro) ne touchent pas au stock.
+
+## Logos des sociétés
+**Paramètres > Logos des sociétés** : ajoutez autant de logos que de sociétés (PNG, JPG ou WebP, convertis automatiquement). Dans **Facture commerciale**, la liste « Logo » propose vos logos, le logo auto-entrepreneur ou aucun logo ; le choix est mémorisé avec la facture. Les logos sont inclus dans les sauvegardes GitHub et JSON. Pour une société, saisissez la raison sociale dans « Nom ou raison sociale » et laissez « Prénom » vide.
+
 ## Règles de facturation
 - Montant et nombre de jours d'un groupe = valeurs **par facture**. « Mi-mois et fin de mois » = 2 factures par mois (1–15 et 16–fin).
 - Date de facture : mi-mois = le **14 ou le 15** ; fin de mois = dernier jour du mois, ou le **14 / 15 du mois suivant**. Valeurs par défaut dans **Paramètres**, modifiables à chaque génération. Le numéro suit le mois de la **date** de facture (ex. facture du 15/01 → `F-AAAA-01-001`). La ville (« Fait à … ») et la mention légale se règlent aussi dans **Paramètres**.
@@ -54,6 +72,13 @@ Boutons **Modèle CSV**, **Importer CSV** et **Exporter CSV** sur les pages Entr
 
 ## 5. Mises à jour
 Remplacez les fichiers du dépôt public et **changez `VERSION` dans `service-worker.js`** (`v1` → `v2`). À la visite suivante, un bandeau « Nouvelle version disponible » propose la mise à jour. Les données (IndexedDB) ne sont pas touchées.
+
+## 5 bis. « Je ne vois pas les nouveautés » (cache hors ligne)
+Après avoir remplacé les fichiers, l'ancienne version reste affichée jusqu'à ce que la mise à jour soit acceptée.
+1. Vérifiez que `service-worker.js` a bien été remplacé **et** que `VERSION` a changé ; la même valeur doit figurer dans `js/version.js`.
+2. Ouvrez l'application : un bandeau « Nouvelle version disponible » apparaît en bas → **Mettre à jour**.
+3. Sinon : **Paramètres > Application > Rechercher une mise à jour**, puis, si besoin, **Réinitialiser le cache de l'application** (vos données sont conservées).
+4. Si votre version est trop ancienne pour avoir ces boutons : Chrome, F12 > Application > **Service Workers > Unregister**, puis **Cache Storage** > supprimer `facturation-…`, puis recharger. **N'utilisez pas « Clear site data »** : cela effacerait aussi vos données locales (et le token GitHub).
 
 ## 6. Test en local
 `python -m http.server 8000` dans le dossier, puis `http://localhost:8000`. Ne pas ouvrir `index.html` en double-clic (`file://` bloque les modules JavaScript). Le logo se remplace en remplaçant `icons/logo-ae.jpg` (JPEG).

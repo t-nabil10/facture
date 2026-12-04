@@ -6,8 +6,8 @@ export const renderEntrepreneurs = createModule({
   sortOf: r => `${r.nom} ${r.prenom}`.trim(),
   searchKeys: ['nom', 'prenom', 'ice', 'email', 'telephone'],
   fields: [
-    { key: 'nom', label: 'Nom', required: true, list: true },
-    { key: 'prenom', label: 'Prénom', required: true, list: true },
+    { key: 'nom', label: 'Nom ou raison sociale', required: true, list: true },
+    { key: 'prenom', label: 'Prénom (vide pour une société)', list: true },
     { key: 'ice', label: 'ICE', required: true, list: true, validate: iceError, pad: 15 },
     { key: 'telephone', label: 'Téléphone', list: true, type: 'tel', pad: 10 },
     { key: 'email', label: 'Email', type: 'email', list: true },

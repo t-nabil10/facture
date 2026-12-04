@@ -1,5 +1,5 @@
 // Service worker : mode hors ligne. Pour publier une mise à jour, changez VERSION (les données IndexedDB ne sont pas touchées).
-const VERSION = 'v1';
+const VERSION = 'v6';
 const CACHE = 'facturation-' + VERSION;
 const ASSETS = [
  "./",
@@ -10,6 +10,7 @@ const ASSETS = [
  "js/backup-core.js",
  "js/backup-page.js",
  "js/clients.js",
+ "js/commercial.js",
  "js/crud.js",
  "js/csv.js",
  "js/dashboard.js",
@@ -24,7 +25,10 @@ const ASSETS = [
  "js/pdf-generator.js",
  "js/restore-manager.js",
  "js/settings.js",
+ "js/stock-logic.js",
+ "js/stock.js",
  "js/ui.js",
+ "js/version.js",
  "icons/apple-touch-icon.png",
  "icons/icon-192.png",
  "icons/icon-512.png",
@@ -32,7 +36,7 @@ const ASSETS = [
  "icons/logo-ae.jpg"
 ];
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); }); // pas de skipWaiting : l'utilisateur choisit quand mettre à jour
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))); }); // pas de skipWaiting : l'utilisateur choisit quand mettre à jour
 self.addEventListener('message', e => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('facturation-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

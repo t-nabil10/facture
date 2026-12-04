@@ -12,7 +12,7 @@ export function periodsFor(type, y, m) {
   return ({ 'mi-fin': [mi, fin], mi: [mi], fin: [fin], unique: [un] })[type] || [];
 }
 export const dupKey = d => [d.entrepreneurId, d.clientId, d.groupId, d.year, d.month, d.slice].join('|');
-export const formatNumber = (y, m, n) => `F-${y}-${pad(m)}-${pad(n, 3)}`;
+export const formatNumber = (y, m, n, prefix = 'F') => `${prefix}-${y}-${pad(m)}-${pad(n, 3)}`;
 export const fmtMAD = n => { const [i, d] = Number(n).toFixed(2).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + d; };
 export const fmtDate = s => s.split('-').reverse().join('/');
 export const monthsRange = (y, m, count) => Array.from({ length: count }, (_, i) => { const t = (m - 1) + i; return { y: y + Math.floor(t / 12), m: (t % 12) + 1 }; });
@@ -68,4 +68,17 @@ export function montantEnLettres(amount) {
   let s = enLettres(dh).toUpperCase() + (dh > 1 ? ' dirhams' : ' dirham');
   if (c) s += ' et ' + enLettres(c).toUpperCase() + (c > 1 ? ' centimes' : ' centime');
   return s;
+}
+
+// ---- Facture commerciale : articles, TVA par ligne, HT / TVA par taux / TTC ----
+export const parties = (e, c) => ({ entrepreneur: pick(e, ['nom','prenom','ice','adresse','telephone','email','identifiantFiscal','numeroAE','cin','rib']), client: pick(c, ['nom','ice','adresse','telephone','email']) });
+const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+// Chaque ligne : HT = quantité x prix HT (arrondi 2 déc.). TVA calculée par taux sur la base HT de ce taux. TTC = HT + TVA.
+export function computeTotals(lines, { exonere = false } = {}) {
+  const ls = lines.map(l => ({ ...l, totalHT: r2(l.quantite * l.prixHT) }));
+  const totalHT = r2(ls.reduce((s, l) => s + l.totalHT, 0)), by = {};
+  if (!exonere) for (const l of ls) { const k = Number(l.tva) || 0; by[k] = r2((by[k] || 0) + l.totalHT); }
+  const tva = Object.keys(by).map(Number).sort((a, b) => b - a).map(rate => ({ rate, base: by[rate], amount: r2(by[rate] * rate / 100) }));
+  const totalTVA = r2(tva.reduce((s, t) => s + t.amount, 0));
+  return { lines: ls, totalHT, tva, totalTVA, totalTTC: r2(totalHT + totalTVA) };
 }

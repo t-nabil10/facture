@@ -1,5 +1,5 @@
 import * as db from './database.js';
-import { dupKey, formatNumber, pad } from './invoice-logic.js';
+import { dupKey, formatNumber, pad, computeTotals, parties } from './invoice-logic.js';
 import { renderInvoices } from './pdf-generator.js';
 import { modal, esc } from './ui.js';
 import { download } from './csv.js';
@@ -50,4 +50,16 @@ export function showPdf(invs, name) {
      <div class="foot"><button class="btn" id="x">Fermer</button><a class="btn p" href="${url}" download="${esc(name)}">Télécharger le PDF</a></div>`);
   m.el.style.maxWidth = '860px';
   m.el.querySelector('#x').onclick = () => { m.close(); setTimeout(() => URL.revokeObjectURL(url), 500); };
+}
+
+// Facture commerciale : série « FC-AAAA-MM-001 » (compteur par entrepreneur et par mois de la date de facture, jamais réutilisé).
+export async function createCommercial({ e, c, date, lines, exonere, conditions, logoId, stockOut }) {
+  const t = computeTotals(lines, { exonere }), [y, m] = date.split('-').map(Number), ck = `${e.id}|FC-${y}-${pad(m)}`;
+  const used = new Set((await db.getAll('invoices')).filter(i => i.entrepreneurId === e.id).map(i => i.number));
+  let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
+  do { n++; number = formatNumber(y, m, n, 'FC'); } while (used.has(number));
+  await db.put('counters', { key: ck, value: n });
+  return db.put('invoices', { kind: 'commerciale', number, date, year: y, month: m, entrepreneurId: e.id, clientId: c.id, ...parties(e, c),
+    lines: t.lines, exonere: !!exonere, totalHT: t.totalHT, tva: t.tva, totalTVA: t.totalTVA, totalTTC: t.totalTTC, montant: t.totalTTC,
+    conditions: conditions || '', logoId: logoId || 'ae', stockOut: !!stockOut, legal: exonere ? await getLegal() : '', city: await getCity() });
 }

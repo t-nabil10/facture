@@ -2,6 +2,7 @@ import * as db from './database.js';
 import { esc, toast, confirmDlg, modal } from './ui.js';
 import { MONTHS, fmtMAD, fmtDate, pad } from './invoice-logic.js';
 import { deleteInvoice, showPdf, downloadPdf } from './invoices.js';
+import { restockInvoice, askRestock } from './stock.js';
 import { toCSV, download } from './csv.js';
 
 const nm = i => `${i.entrepreneur.nom} ${i.entrepreneur.prenom}`.trim();
@@ -37,6 +38,7 @@ export async function renderHistory(root) {
     if (b.dataset.v) showPdf([inv], `${inv.number}.pdf`);
     if (b.dataset.p) downloadPdf([inv], `${inv.number}.pdf`);
     if (b.dataset.d && await confirmDlg(`Supprimer la facture ${inv.number} ? L'opération sera journalisée et ce numéro ne sera jamais réattribué.`)) {
+      if (inv.stockOut && await askRestock(inv)) await restockInvoice(inv);
       await deleteInvoice(inv); await load(); fillEnt(); draw(); toast('Facture supprimée (journalisée).');
     }
   };

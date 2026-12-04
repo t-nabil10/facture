@@ -1,13 +1,15 @@
-import { openDB } from './database.js';
+import { openDB, get as dbGet } from './database.js';
 import { toast } from './ui.js';
 import { renderEntrepreneurs } from './entrepreneurs.js';
 import { renderClients } from './clients.js';
 import { renderGroups } from './groups.js';
 import { renderDashboard } from './dashboard.js';
 import { renderGenerate, renderMass } from './generate.js';
+import { renderCommercial } from './commercial.js';
+import { renderStock } from './stock.js';
 import { renderHistory } from './history.js';
 import { renderSettings } from './settings.js';
-import { setLogo } from './pdf-generator.js';
+import { setLogo, registerLogos } from './pdf-generator.js';
 import { renderBackup } from './backup-page.js';
 import { initBackupEngine, getStatus } from './github-backup.js';
 import { startupCheck } from './restore-manager.js';
@@ -19,6 +21,8 @@ const ROUTES = {
   groupes: ['Groupes', renderGroups],
   generer: ['Génération individuelle', renderGenerate],
   masse: ['Génération en masse', renderMass],
+  commerciale: ['Facture commerciale', renderCommercial],
+  stock: ['Stock', renderStock],
   historique: ['Historique des factures', renderHistory],
   sauvegarde: ['Sauvegarde et restauration', renderBackup],
   parametres: ['Paramètres', renderSettings],
@@ -50,10 +54,10 @@ function bkState() {
   el.textContent = s.state === 'saved' ? `Sauvegardé${s.msg ? ' · ' + new Date(s.msg).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}` : s.state === 'pending' || s.state === 'error' ? `${LBL[s.state]} — ${s.msg}` : LBL[s.state];
   el.dataset.s = s.state; el.title = s.msg;
 }
-addEventListener('sync-needed', () => startupCheck()); addEventListener('backup-status', bkState); addEventListener('data-restored', route); bkState();
+addEventListener('data-restored', async () => registerLogos((await dbGet('settings', 'logos'))?.value)); addEventListener('sync-needed', () => startupCheck()); addEventListener('backup-status', bkState); addEventListener('data-restored', route); bkState();
 addEventListener('online', () => { netState(); startupCheck(); }); addEventListener('offline', () => { netState(); bkState(); });
 netState();
-openDB().then(async () => { try { setLogo(new Uint8Array(await (await fetch('icons/logo-ae.jpg')).arrayBuffer())); } catch {} await route(); initBackupEngine(); startupCheck(); }).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
+openDB().then(async () => { try { setLogo(new Uint8Array(await (await fetch('icons/logo-ae.jpg')).arrayBuffer())); } catch {} registerLogos((await dbGet('settings', 'logos'))?.value); await route(); initBackupEngine(); startupCheck(); }).catch(e => { view.innerHTML = '<div class="empty">IndexedDB est indisponible dans ce navigateur (navigation privée ?).</div>'; console.error(e); });
 
 
 // ---- PWA : service worker + notification de mise à jour ----
@@ -70,5 +74,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) updateBanner(reg); }); });
     setInterval(() => reg.update().catch(() => {}), 3600000);
   }).catch(e => console.warn('Service worker non enregistré :', e));
-  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  let reloaded = false; const hadController = !!navigator.serviceWorker.controller; // pas de rechargement à la 1re installation, seulement pour une mise à jour
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
 }
