@@ -6,12 +6,12 @@ import { esc, toast, modal, confirmDlg } from './ui.js';
 import { download } from './csv.js';
 
 export const fmt = iso => new Date(iso).toLocaleString('fr-FR');
-const LABELS = { entrepreneurs: 'Entrepreneurs', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres', articles: 'Articles (stock)', stockMoves: 'Mouvements de stock' };
+const LABELS = { entrepreneurs: 'Entrepreneurs', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres', articles: 'Articles (stock)', stockMoves: 'Mouvements de stock', bl: 'Bons de livraison' };
 const countsHtml = c => `<table style="min-width:0"><tbody>${Object.keys(LABELS).map(k => `<tr><td>${LABELS[k]}</td><td>${c[k] ?? 0}</td></tr>`).join('')}</tbody></table>`;
 
 async function localState() {
   const data = await db.exportAll();
-  return { data, checksum: await sha256(stable(data)), empty: ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters', 'articles'].every(s => !data[s].length) };
+  return { data, checksum: await sha256(stable(data)), empty: ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters', 'articles', 'bl'].every(s => !data[s].length) };
 }
 
 // Dernière sauvegarde distante VALIDE : backup-latest.json, sinon repli sur le fichier daté valide le plus récent.

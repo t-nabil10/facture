@@ -2,7 +2,7 @@ import * as db from './database.js';
 import { toast, confirmDlg, esc } from './ui.js';
 import { registerLogos } from './pdf-generator.js';
 import { APP_VERSION } from './version.js';
-import { DEFAULT_LEGAL, getLegal, getCity, getDateOpts, dateSelectsHTML, getModel, modelSelectHTML, getShowPeriod } from './invoices.js';
+import { DEFAULT_LEGAL, getLegal, getCity, getDelai, getDateOpts, dateSelectsHTML, getModel, modelSelectHTML, getShowPeriod } from './invoices.js';
 // Mentions légales et ville (« Fait à … »). Les factures déjà créées gardent leur texte d'origine.
 // Toute image (PNG/JPG/WebP) est convertie en JPEG (fond blanc, 400 px max) : format géré par le générateur PDF.
 async function toJpeg(file) {
@@ -17,11 +17,11 @@ async function toJpeg(file) {
 
 export async function renderSettings(root) {
   root.innerHTML = `<form class="card" id="f"><div class="fg"><div class="full"><label for="c">Ville (« Fait à … »)</label><input id="c" required></div>
-    <div class="full"><b>Date inscrite sur les factures (valeurs par défaut)</b></div>${modelSelectHTML(await getModel())}<div><label for="sp">Modèle Pro : afficher la période de facturation</label><select id="sp"><option value="non">Non</option><option value="oui">Oui</option></select></div>${dateSelectsHTML(await getDateOpts())}<div class="full"><label for="l">Mention légale (imprimée sous le total)</label><textarea id="l" rows="3"></textarea></div></div>
+    <div class="full"><label for="dl">Délai de paiement par défaut (jours ; 0 = aucune échéance)</label><input id="dl" type="number" min="0" step="1"></div><div class="full"><b>Date inscrite sur les factures (valeurs par défaut)</b></div>${modelSelectHTML(await getModel())}<div><label for="sp">Modèle Pro : afficher la période de facturation</label><select id="sp"><option value="non">Non</option><option value="oui">Oui</option></select></div>${dateSelectsHTML(await getDateOpts())}<div class="full"><label for="l">Mention légale (imprimée sous le total)</label><textarea id="l" rows="3"></textarea></div></div>
     <div class="foot"><button type="button" class="btn" id="d">Texte par défaut</button><button class="btn p">Enregistrer</button></div></form>`;
-  const l = root.querySelector('#l'), c = root.querySelector('#c'); l.value = await getLegal(); c.value = await getCity(); root.querySelector('#sp').value = await getShowPeriod();
+  const l = root.querySelector('#l'), c = root.querySelector('#c'); l.value = await getLegal(); c.value = await getCity(); root.querySelector('#dl').value = await getDelai(); root.querySelector('#sp').value = await getShowPeriod();
   root.querySelector('#d').onclick = () => { l.value = DEFAULT_LEGAL; };
-  root.querySelector('#f').onsubmit = async e => { e.preventDefault(); await db.put('settings', { key: 'legal', value: l.value.trim() }); await db.put('settings', { key: 'city', value: c.value.trim() }); await db.put('settings', { key: 'showPeriod', value: root.querySelector('#sp').value }); await db.put('settings', { key: 'model', value: root.querySelector('#md').value }); await db.put('settings', { key: 'dateMi', value: root.querySelector('#dm').value }); await db.put('settings', { key: 'dateFin', value: root.querySelector('#df').value }); toast('Paramètres enregistrés.'); };
+  root.querySelector('#f').onsubmit = async e => { e.preventDefault(); await db.put('settings', { key: 'legal', value: l.value.trim() }); await db.put('settings', { key: 'city', value: c.value.trim() }); await db.put('settings', { key: 'delaiPaiement', value: Math.max(0, Math.round(Number(root.querySelector('#dl').value) || 0)) }); await db.put('settings', { key: 'showPeriod', value: root.querySelector('#sp').value }); await db.put('settings', { key: 'model', value: root.querySelector('#md').value }); await db.put('settings', { key: 'dateMi', value: root.querySelector('#dm').value }); await db.put('settings', { key: 'dateFin', value: root.querySelector('#df').value }); toast('Paramètres enregistrés.'); };
 
   const getLogos = async () => (await db.get('settings', 'logos'))?.value || [];
   root.insertAdjacentHTML('beforeend', `<div class="card"><h3>Logos des sociétés (factures commerciales)</h3><div id="lglist"></div>

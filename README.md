@@ -13,6 +13,27 @@ Menu **Facture commerciale** : émetteur (un entrepreneur), client, date, puis a
 - PDF : plusieurs pages automatiquement si beaucoup d'articles (en-tête de suite, totaux sur la dernière page). Conditions de paiement facultatives.
 - Limites : pas de remise ni de catalogue d'articles dans cette version ; une facture créée n'est pas modifiable (supprimez-la dans l'historique et recréez-la : son numéro ne sera pas réattribué).
 
+## Paiements, échéances et statuts
+**Historique** : chaque facture a un statut calculé : *À payer*, *Partielle*, *En retard* (échéance dépassée), *Payée*, *Avoir* ou *Annulée (avoir)*, et un **reste à payer** (montant − avoirs − paiements). Bouton **Paiements** : ajouter un paiement (date, montant, mode : espèces / virement / chèque / effet, référence), « Solder », supprimer un paiement, modifier l'échéance. Un paiement supérieur au reste est refusé. L'échéance par défaut = date de facture + **délai de paiement** réglé dans Paramètres (0 = aucune échéance). Le tableau de bord affiche le **total à encaisser** et les **factures en retard**.
+
+## Avoirs
+**Historique > Plus > Créer un avoir** : le numéro est `AV-AAAA-MM-001` (série séparée, jamais réutilisée). Facture commerciale : avoir par article et par quantité (total ou partiel, plusieurs avoirs possibles tant qu'il reste de la quantité), avec remise en stock facultative. Facture simple : avoir d'un montant. Un avoir est un document PDF (« AVOIR », référence à la facture, motif), compté en **négatif** dans le tableau de bord, l'historique et les rapports, et il réduit le reste à payer de la facture. Une facture ayant des avoirs ne peut plus être modifiée ni supprimée (supprimez d'abord les avoirs).
+
+## Modification d'une facture
+**Historique > Plus > Modifier la facture** : le **numéro reste inchangé**, les paiements sont conservés et l'ancien montant/date sont gardés dans l'historique des modifications de la facture. Facture commerciale : on rouvre le formulaire pré-rempli (articles, TVA, logo, échéance…) ; le stock est corrigé de la **différence**. Facture simple : date, client, description, jours, montant, échéance. Attention : modifier un document déjà remis au client peut avoir des conséquences comptables ; en cas de doute, préférez un avoir et une nouvelle facture (à valider avec votre comptable).
+
+## Partage
+Dans l'aperçu d'un document : **Partager…** (téléphone : envoie le fichier PDF directement vers WhatsApp, e-mail, etc., selon le navigateur), **WhatsApp** (ouvre la conversation avec le numéro du client, converti en +212, message pré-rempli) et **E-mail** (adresse du client, objet et message pré-remplis). WhatsApp et e-mail n'attachent pas le PDF automatiquement : téléchargez-le puis joignez-le.
+
+## Bons de livraison
+Menu **Bons de livraison** : `BL-AAAA-MM-001`, articles et quantités **sans prix**, observations, logo au choix, cadres « Livré par » / « Reçu par (nom, date, cachet, signature) ». Sortie de stock automatique (décochable). **Facturer** : crée une facture commerciale pré-remplie (articles, quantités, prix du catalogue) **sans ressortir le stock** (déjà sorti à la livraison) ; le BL est marqué « Facturé : FC-… ». La suppression d'un BL propose de remettre les articles en stock.
+
+## Rapports
+Menu **Rapports** (période Du mois / Au mois) : chiffre d'affaires HT, TVA collectée, TTC, encaissé, reste à encaisser (nets d'avoirs), par mois, **TVA par taux**, par client, **impayés** avec jours de retard. Exports CSV : **journal des factures** (pour le comptable) et **TVA**. « Encaissé » = paiements enregistrés sur les factures de la période (pas la date du paiement).
+
+## Import du stock (Excel / CSV)
+Page **Stock > Importer Excel / CSV** : fichiers **.xlsx** (1re feuille) ou CSV. En-têtes reconnus (souplesse sur les accents et majuscules) : Référence, Désignation, Unité, Prix de vente HT, TVA, Prix d'achat, Seuil d'alerte, Quantité. Un article existant (même référence, sinon même désignation) est **mis à jour**, sinon créé. Pour la colonne Quantité : *ajouter au stock* (entrée au prix d'achat), *définir comme stock compté* (inventaire, corrige l'écart) ou *ne pas toucher*. Les lignes invalides (désignation vide, TVA autre que 20/14/10/7/0, nombre négatif) sont signalées et ignorées. Bouton **Modèle d'import** (ou `modeles/modele-import-stock.csv`).
+
 ## Stock
 Menu **Stock** : catalogue d'articles (référence, désignation, unité, prix de vente HT, TVA, prix d'achat, seuil d'alerte), **entrées** (avec coût d'achat), **sorties**, **inventaire** (quantités comptées → écarts enregistrés), **historique par article**, export CSV.
 - **Valorisation au coût moyen pondéré (CMP)** : chaque entrée recalcule le coût moyen ; sorties, inventaires et retours se font au CMP courant. Le tableau affiche la valeur au coût et la valeur de vente HT.

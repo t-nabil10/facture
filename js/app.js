@@ -7,6 +7,8 @@ import { renderDashboard } from './dashboard.js';
 import { renderGenerate, renderMass } from './generate.js';
 import { renderCommercial } from './commercial.js';
 import { renderStock } from './stock.js';
+import { renderBL } from './delivery.js';
+import { renderReports } from './reports.js';
 import { renderHistory } from './history.js';
 import { renderSettings } from './settings.js';
 import { setLogo, registerLogos } from './pdf-generator.js';
@@ -23,6 +25,8 @@ const ROUTES = {
   masse: ['Génération en masse', renderMass],
   commerciale: ['Facture commerciale', renderCommercial],
   stock: ['Stock', renderStock],
+  bl: ['Bons de livraison', renderBL],
+  rapports: ['Rapports', renderReports],
   historique: ['Historique des factures', renderHistory],
   sauvegarde: ['Sauvegarde et restauration', renderBackup],
   parametres: ['Paramètres', renderSettings],

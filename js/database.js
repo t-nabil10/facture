@@ -1,8 +1,8 @@
 // Couche IndexedDB. Chaque écriture "normale" incrémente la révision locale
 // (meta/revision) et marque les données comme non sauvegardées (meta/dirty) :
 // github-backup.js et restore-manager.js s'appuieront dessus (lot 3).
-const DB_NAME = 'facturation', VERSION = 2;
-export const STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','backupLog','restoreLog','meta','articles','stockMoves'];
+const DB_NAME = 'facturation', VERSION = 3;
+export const STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','backupLog','restoreLog','meta','articles','stockMoves','bl'];
 const KEYED = new Set(['settings','meta','counters']); // keyPath "key", sinon "id"
 const NO_TOUCH = new Set(['meta','backupLog','restoreLog']);
 let dbp;
@@ -55,7 +55,7 @@ export async function del(store, id, { silent = false } = {}) {
 }
 
 // ---- Lot 3 : export/restauration atomiques et métadonnées ----
-export const DATA_STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','articles','stockMoves'];
+export const DATA_STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','articles','stockMoves','bl'];
 const ID = r => r.id ?? r.key;
 
 // Lecture cohérente (une seule transaction). La config GitHub (token) n'est JAMAIS exportée.

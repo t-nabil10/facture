@@ -114,8 +114,9 @@ function pageClassic(d, v) {
 // ---- Modèle « Pro » : en-tête marine + accent doré, colonnes sans cadres, panneau de total ----
 const NAVY = [0.043, 0.145, 0.271], GOLD = [0.78, 0.635, 0.29], SOFT = [0.91, 0.94, 0.97], WHITE = [1, 1, 1], PALE = [0.78, 0.84, 0.93], MUTED = [0.45, 0.5, 0.58];
 
+const docTitle = v => v.kind === 'bl' ? 'BON DE LIVRAISON' : v.kind === 'avoir' ? 'AVOIR' : 'FACTURE';
 function proTop(d, v) {
-  const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim(), lab = v.kind === 'commerciale' && !v.exonere ? 'Entreprise' : 'Auto-entrepreneur';
+  const e = v.entrepreneur, c = v.client, name = `${e.nom} ${e.prenom}`.trim(), lab = v.kind === 'bl' ? '' : ((v.kind === 'commerciale' || v.kind === 'avoir') && !v.exonere ? 'Entreprise' : 'Auto-entrepreneur');
   d.rect(0, 0, 595, 128, NAVY); d.rect(0, 128, 595, 5, GOLD);
   let nx = 40;
   const lg = logoFor(v.logoId);
@@ -124,9 +125,10 @@ function proTop(d, v) {
   d.text(nx, 70, lab, { size: 9, color: PALE });
   d.text(nx, 84, `ICE : ${e.ice}`, { size: 9, color: PALE });
   if (e.identifiantFiscal) d.text(nx, 97, `IF : ${e.identifiantFiscal}`, { size: 9, color: PALE });
-  d.text(555, 66, 'FACTURE', { size: 28, bold: true, align: 'r', color: WHITE });
+  d.text(555, 66, docTitle(v), { size: docTitle(v).length > 8 ? 17 : 28, bold: true, align: 'r', color: WHITE });
   d.text(555, 86, `N° ${v.number}`, { size: 11, bold: true, align: 'r', color: GOLD });
   d.text(555, 102, `Date : ${fmtDate(v.date)}`, { size: 9.5, align: 'r', color: PALE });
+  if (v.echeance && v.kind !== 'avoir' && v.kind !== 'bl') d.text(555, 116, `Échéance : ${fmtDate(v.echeance)}`, { size: 9, align: 'r', color: PALE });
 
   const col = (x, label, title, lines) => {
     d.text(x, 166, label, { size: 8, bold: true, color: GOLD }); d.line(x, 172, x + 240, 172, GOLD, 1);
@@ -140,7 +142,7 @@ function proTop(d, v) {
 }
 function proFooter(d, e, name, lab = 'Auto-entrepreneur') {
   d.rect(0, 796, 595, 2, GOLD); d.rect(0, 798, 595, 44, NAVY);
-  const info = [`${lab} : ${name}`, e.cin && `CNIE : ${e.cin}`, e.telephone && `Tél: ${e.telephone}`, `ICE: ${e.ice}`, e.identifiantFiscal && `IF: ${e.identifiantFiscal}`].filter(Boolean).join(' | ');
+  const info = [(lab ? `${lab} : ${name}` : name), e.cin && `CNIE : ${e.cin}`, e.telephone && `Tél: ${e.telephone}`, `ICE: ${e.ice}`, e.identifiantFiscal && `IF: ${e.identifiantFiscal}`].filter(Boolean).join(' | ');
   d.text(297, 817, info, { size: 7, align: 'c', color: PALE });
   if (e.adresse) d.text(297, 828, `Adresse : ${e.adresse.replace(/\s*\n\s*/g, ' ')}`, { size: 7, align: 'c', color: PALE });
 }
@@ -181,7 +183,7 @@ function pagePro(d, v) {
 // ---- Facture commerciale (articles, TVA, HT/TTC), pagination automatique ----
 function slimHeader(d, v, n) {
   d.rect(0, 0, 595, 52, NAVY); d.rect(0, 52, 595, 4, GOLD);
-  d.text(40, 33, `FACTURE N° ${v.number}`, { size: 12, bold: true, color: WHITE }); d.text(555, 33, `Suite — page ${n}`, { size: 9, align: 'r', color: PALE });
+  d.text(40, 33, `${docTitle(v)} N° ${v.number}`, { size: 12, bold: true, color: WHITE }); d.text(555, 33, `Suite — page ${n}`, { size: 9, align: 'r', color: PALE });
 }
 function pageCommerciale(d, v) {
   const { e, c, name, lab } = proTop(d, v), exo = !!v.exonere; proFooter(d, e, name, lab);
@@ -190,6 +192,7 @@ function pageCommerciale(d, v) {
   const head = yy => { const h = { size: 8.5, bold: true, color: WHITE }; d.rect(40, yy, 515, 24, NAVY);
     d.text(54, yy + 16, 'DÉSIGNATION', h); d.text(X.q, yy + 16, 'QTÉ', { ...h, align: 'c' }); d.text(X.p, yy + 16, exo ? 'PRIX UNIT.' : 'PRIX UNIT. HT', { ...h, align: 'r' });
     if (!exo) d.text(X.v, yy + 16, 'TVA', { ...h, align: 'c' }); d.text(X.t, yy + 16, exo ? 'MONTANT' : 'MONTANT HT', { ...h, align: 'r' }); return yy + 24; };
+  if (v.kind === 'avoir') d.text(40, 280, `Avoir relatif à la facture N° ${v.avoirDeNumero} du ${fmtDate(v.avoirDeDate)}`, { size: 9.5, bold: true, color: NAVY });
   y = head(290);
   v.lines.forEach((l, i) => {
     const ls = d.wrap(l.designation, exo ? 240 : 215, 9.5), h = ls.length * 13 + 10;
@@ -209,11 +212,11 @@ function pageCommerciale(d, v) {
   if (exo) { ty += 14; d.text(335, ty, 'TVA : exonération (Art. 91 CGI)', { size: 8.5, italic: true, color: MUTED }); }
   else v.tva.forEach(t => { ty += 14; d.text(335, ty, `TVA ${t.rate}% (base ${fmtPlain(t.base)})`, { size: 9.5, color: TXT }); d.text(555, ty, `${fmtPlain(t.amount)} MAD`, { size: 9.5, align: 'r', color: TXT }); });
   ty += 10; d.rrect(335, ty, 220, 62, 8, NAVY);
-  d.text(350, ty + 22, exo ? 'TOTAL À PAYER' : 'TOTAL TTC', { size: 8.5, bold: true, color: GOLD });
+  d.text(350, ty + 22, v.kind === 'avoir' ? "TOTAL DE L'AVOIR" : (exo ? 'TOTAL À PAYER' : 'TOTAL TTC'), { size: 8.5, bold: true, color: GOLD });
   d.text(541, ty + 50, `${fmtPlain(v.totalTTC)} MAD`, { size: 18, bold: true, align: 'r', color: WHITE });
-  let ly = y + 24; d.text(40, ly, 'Arrêtée la présente facture à la somme de', { size: 8.5, color: MUTED });
+  let ly = y + 24; d.text(40, ly, v.kind === 'avoir' ? 'Arrêté le présent avoir à la somme de' : 'Arrêtée la présente facture à la somme de', { size: 8.5, color: MUTED });
   const wl = d.wrap(montantEnLettres(v.totalTTC), 270, 10, true); wl.forEach((t, k) => d.text(40, ly + 16 + k * 14, t, { size: 10, bold: true, italic: true, color: NAVY })); ly += 16 + wl.length * 14;
-  if (v.conditions) { ly += 14; d.text(40, ly, 'Conditions de paiement', { size: 8.5, bold: true, color: MUTED }); const cl = d.wrap(v.conditions, 270, 9.5); cl.forEach((t, k) => d.text(40, ly + 14 + k * 13, t, { size: 9.5, color: TXT })); ly += 14 + cl.length * 13; }
+  if (v.conditions) { ly += 14; d.text(40, ly, v.kind === 'avoir' ? 'Motif' : 'Conditions de paiement', { size: 8.5, bold: true, color: MUTED }); const cl = d.wrap(v.conditions, 270, 9.5); cl.forEach((t, k) => d.text(40, ly + 14 + k * 13, t, { size: 9.5, color: TXT })); ly += 14 + cl.length * 13; }
   if (v.legal) { ly += 16; d.wrap(v.legal, 270, 8).forEach((t, k) => d.text(40, ly + k * 11, t, { size: 8, italic: true, color: MUTED })); ly += 11; }
   const sy = Math.max(ty + 62, ly) + 36;
   d.text(40, sy, `Fait à ${v.city || 'Casablanca'}, le ${fmtDate(v.date)}`, { size: 9.5, color: TXT });
@@ -221,5 +224,28 @@ function pageCommerciale(d, v) {
   d.text(470, sy + 75, name, { size: 9.5, bold: true, align: 'c', color: NAVY });
 }
 
+
+// ---- Bon de livraison : articles et quantités (sans prix), cadres « Livré par » / « Reçu par » ----
+function pageBL(d, v) {
+  const { e, c, name, lab } = proTop(d, v); proFooter(d, e, name, lab);
+  let n = 1, y; const more = () => { d.add(); n++; slimHeader(d, v, n); proFooter(d, e, name, lab); };
+  const head = yy => { const h = { size: 8.5, bold: true, color: WHITE }; d.rect(40, yy, 515, 24, NAVY); d.text(54, yy + 16, 'DÉSIGNATION', h); d.text(541, yy + 16, 'QUANTITÉ', { ...h, align: 'r' }); return yy + 24; };
+  y = head(290);
+  v.lines.forEach((l, i) => {
+    const ls = d.wrap(l.designation, 380, 9.5), h = ls.length * 13 + 10;
+    if (y + h > 700) { more(); y = head(76); }
+    if (i % 2) d.rect(40, y, 515, h, [0.965, 0.975, 0.99]);
+    ls.forEach((t, k) => d.text(54, y + 15 + k * 13, t, { size: 9.5, color: TXT }));
+    d.text(541, y + 15, `${String(l.quantite).replace('.', ',')}${l.unite ? ' ' + l.unite : ''}`, { size: 9.5, bold: true, align: 'r', color: NAVY });
+    y += h; d.line(40, y, 555, y, [0.88, 0.9, 0.94], 0.6);
+  });
+  if (v.observations) { const ol = d.wrap(v.observations, 515, 9.5); y += 22; d.text(40, y, 'Observations', { size: 8.5, bold: true, color: MUTED }); ol.forEach((t, k) => d.text(40, y + 14 + k * 13, t, { size: 9.5, color: TXT })); y += 14 + ol.length * 13; }
+  if (y + 150 > 786) { more(); y = 76; }
+  const sy = y + 40;
+  d.text(40, sy, `Fait à ${v.city || 'Casablanca'}, le ${fmtDate(v.date)}`, { size: 9.5, color: TXT });
+  d.box(40, sy + 16, 240, 90, [0.85, 0.85, 0.85]); d.text(160, sy + 34, 'Livré par', { size: 8.5, align: 'c', color: MUTED }); d.text(160, sy + 96, name, { size: 9.5, bold: true, align: 'c', color: NAVY });
+  d.box(315, sy + 16, 240, 90, [0.85, 0.85, 0.85]); d.text(435, sy + 34, 'Reçu par (nom, date, cachet et signature)', { size: 8.5, align: 'c', color: MUTED });
+}
+
 export const MODELS = { classique: pageClassic, pro: pagePro };
-export function renderInvoices(invs) { const d = new Doc(); for (const v of invs) { d.add(); (v.kind === 'commerciale' ? pageCommerciale : (MODELS[v.model] || pageClassic))(d, v); } return d.build(); }
+export function renderInvoices(invs) { const d = new Doc(); for (const v of invs) { d.add(); (v.kind === 'bl' ? pageBL : (v.kind === 'commerciale' || v.kind === 'avoir') ? pageCommerciale : (MODELS[v.model] || pageClassic))(d, v); } return d.build(); }

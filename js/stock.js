@@ -3,11 +3,11 @@ import * as db from './database.js';
 import { esc, toast, modal, confirmDlg } from './ui.js';
 import { timeline, stockStatus, MOVE_LABELS } from './stock-logic.js';
 import { download, toCSV } from './csv.js';
+import { formModal, num, today } from './forms.js';
+import { openStockImport, downloadStockTemplate } from './stock-import.js';
 import { fmtMAD, fmtDate } from './invoice-logic.js';
 
 const RATES = [20, 14, 10, 7, 0];
-const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-const num = v => Number(String(v).replace(',', '.'));
 const fq = n => String(Number(n)).replace('.', ',');
 
 export async function stockData() {
@@ -16,38 +16,30 @@ export async function stockData() {
 }
 export async function stockMap() { return Object.fromEntries((await stockData()).map(x => [x.a.id, { qty: x.qty, cmp: x.cmp, unite: x.a.unite }])); }
 
-// Sorties automatiques d'une facture commerciale (1 mouvement par ligne liée à un article).
-export async function applyInvoiceStock(inv) {
-  for (const l of inv.lines) if (l.articleId) await db.put('stockMoves', { articleId: l.articleId, type: 'sortie', qty: -Number(l.quantite), date: inv.date, source: 'facture', invoiceId: inv.id, invoiceNumber: inv.number, note: `Facture ${inv.number}` });
+// Sorties / retours de stock liés aux documents (facture commerciale, bon de livraison, avoir).
+export async function sortieLines(lines, { date, source, refId, note }) {
+  for (const l of lines) if (l.articleId) await db.put('stockMoves', { articleId: l.articleId, type: 'sortie', qty: -Number(l.quantite), date, source, ...(refId ? { invoiceId: refId } : {}), note });
 }
-export async function restockInvoice(inv) {
+export const applyInvoiceStock = inv => sortieLines(inv.lines, { date: inv.date, source: 'facture', refId: inv.id, note: `Facture ${inv.number}` });
+export async function restockLines(lines, note, source = 'annulation') {
   const map = await stockMap();
-  for (const l of inv.lines) if (l.articleId && map[l.articleId]) await db.put('stockMoves', { articleId: l.articleId, type: 'retour', qty: Number(l.quantite), coutUnitaire: map[l.articleId].cmp, date: today(), source: 'annulation', invoiceNumber: inv.number, note: `Facture ${inv.number} supprimée` });
+  for (const l of lines) if (l.articleId && map[l.articleId]) await db.put('stockMoves', { articleId: l.articleId, type: 'retour', qty: Number(l.quantite), coutUnitaire: map[l.articleId].cmp, date: today(), source, note });
+}
+export const restockInvoice = inv => restockLines(inv.lines, `Facture ${inv.number} supprimée`);
+// Modification d'une facture : ne corrige que la différence de quantités par article.
+export async function adjustStockForEdit(oldInv, newInv) {
+  const qty = inv => { const m = {}; if (inv.stockOut) for (const l of inv.lines) if (l.articleId) m[l.articleId] = (m[l.articleId] || 0) + Number(l.quantite); return m; };
+  const o = qty(oldInv), n = qty(newInv), map = await stockMap();
+  for (const id of new Set([...Object.keys(o), ...Object.keys(n)])) {
+    const d = Math.round(((n[id] || 0) - (o[id] || 0)) * 1000) / 1000; if (!d) continue;
+    await db.put('stockMoves', d > 0 ? { articleId: id, type: 'sortie', qty: -d, date: newInv.date, source: 'facture', note: `Modification facture ${newInv.number}` }
+      : { articleId: id, type: 'retour', qty: -d, coutUnitaire: map[id]?.cmp, date: today(), source: 'modification', note: `Modification facture ${newInv.number}` });
+  }
 }
 export function askRestock(inv) {
   return new Promise(res => {
-    const m = modal('Stock', `<p>La facture ${esc(inv.number)} avait sorti des articles du stock. Les remettre en stock ?</p><div class="foot"><button class="btn" data-x="0">Ne pas remettre</button><button class="btn p" data-x="1">Remettre en stock</button></div>`);
+    const m = modal('Stock', `<p>Le document ${esc(inv.number)} avait sorti des articles du stock. Les remettre en stock ?</p><div class="foot"><button class="btn" data-x="0">Ne pas remettre</button><button class="btn p" data-x="1">Remettre en stock</button></div>`);
     m.el.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { m.close(); res(b.dataset.x === '1'); } });
-  });
-}
-
-function formModal(title, fields, init = {}, okLabel = 'Enregistrer') {
-  return new Promise(res => {
-    const m = modal(title, `<form id="mf"><div class="fg">${fields.map(f => `<div class="${f.full ? 'full' : ''}"><label for="mf_${f.k}">${esc(f.label)}${f.req ? ' *' : ''}</label>${f.options ? `<select id="mf_${f.k}">${f.options.map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('')}</select>` : `<input id="mf_${f.k}" type="${f.type || 'text'}" ${f.step ? `step="${f.step}"` : ''} ${f.min !== undefined ? `min="${f.min}"` : ''}>`}</div>`).join('')}</div>
-      <div class="err" id="mferr" role="alert"></div><div class="foot"><button type="button" class="btn" id="mfc">Annuler</button><button class="btn p">${esc(okLabel)}</button></div></form>`);
-    fields.forEach(f => { const el = m.el.querySelector('#mf_' + f.k); if (init[f.k] !== undefined) el.value = init[f.k]; });
-    const done = v => { m.close(); res(v); }, err = t => { m.el.querySelector('#mferr').textContent = t; };
-    m.el.querySelector('#mfc').onclick = () => done(null);
-    m.el.querySelector('#mf').onsubmit = e => {
-      e.preventDefault(); const v = {};
-      for (const f of fields) { const raw = m.el.querySelector('#mf_' + f.k).value.trim(); v[f.k] = f.type === 'number' ? (raw === '' ? '' : num(raw)) : raw; }
-      for (const f of fields) {
-        if (f.req && (v[f.k] === '' || Number.isNaN(v[f.k]))) return err(`« ${f.label} » est obligatoire.`);
-        if (f.type === 'number' && v[f.k] !== '' && (Number.isNaN(v[f.k]) || (f.min !== undefined && v[f.k] < f.min))) return err(`« ${f.label} » : valeur invalide.`);
-        const bad = f.check && f.check(v[f.k], v); if (bad) return err(bad);
-      }
-      done(v);
-    };
   });
 }
 
@@ -55,7 +47,7 @@ export async function renderStock(root) {
   let data = await stockData(), q = '', fs = 'all';
   root.innerHTML = `<div class="stats" id="ss"></div>
     <div class="bar"><input class="grow" id="q" type="search" placeholder="Rechercher un article (référence ou désignation)…" aria-label="Rechercher"><select id="fs" style="width:auto" aria-label="Filtre"><option value="all">Tous les articles</option><option value="alert">En alerte ou rupture</option></select>
-      <button class="btn p" id="addA">Ajouter un article</button><button class="btn" id="inv">Inventaire</button><button class="btn" id="exp">Exporter CSV</button></div><div class="tw" id="list"></div>`;
+      <button class="btn p" id="addA">Ajouter un article</button><button class="btn" id="inv">Inventaire</button><button class="btn" id="exp">Exporter CSV</button><button class="btn" id="imp">Importer Excel / CSV</button><button class="btn" id="tpl">Modèle d'import</button><input type="file" id="file" accept=".xlsx,.csv,.txt,text/csv" hidden></div><div class="tw" id="list"></div>`;
   const $ = id => root.querySelector('#' + id);
   const reload = async () => { data = await stockData(); draw(); };
   const BADGE = { ok: ['OK', 'ok'], bas: ['Stock bas', 'warn'], rupture: ['Rupture', 'warn'] };
@@ -120,6 +112,8 @@ export async function renderStock(root) {
   }
 
   $('addA').onclick = () => editArticle(); $('inv').onclick = inventory;
+  $('imp').onclick = () => $('file').click(); $('tpl').onclick = downloadStockTemplate;
+  $('file').onchange = () => { const f = $('file').files[0]; $('file').value = ''; if (f) openStockImport(f, reload); };
   $('exp').onclick = () => { if (!data.length) return toast('Rien à exporter.', true);
     download(`stock-${today()}.csv`, toCSV(data.map(x => ({ ref: x.a.ref, d: x.a.designation, u: x.a.unite, q: x.qty, c: x.cmp.toFixed(2), v: x.valeur.toFixed(2), p: Number(x.a.prixVente || 0).toFixed(2), s: x.a.seuil, st: BADGE[stockStatus(x.qty, x.a.seuil)][0] })),
       [['ref', 'Référence'], ['d', 'Désignation'], ['u', 'Unité'], ['q', 'Stock'], ['c', 'Coût moyen'], ['v', 'Valeur au coût'], ['p', 'Prix de vente HT'], ['s', "Seuil d'alerte"], ['st', 'Statut']].map(([key, label]) => ({ key, label })))); };

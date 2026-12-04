@@ -1,8 +1,8 @@
 // Noyau pur de la sauvegarde : format, checksum, validation d'intégrité, décision de synchronisation.
 export const SCHEMA = 1, APP = 'facturation';
-const STORES = ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters', 'settings', 'articles', 'stockMoves'];
-const OPTIONAL = ['articles', 'stockMoves']; // absentes des sauvegardes créées avant le module Stock
-export const normalizeData = d => ({ ...d, articles: d.articles || [], stockMoves: d.stockMoves || [] });
+const STORES = ['entrepreneurs', 'clients', 'groups', 'invoices', 'counters', 'settings', 'articles', 'stockMoves', 'bl'];
+const OPTIONAL = ['articles', 'stockMoves', 'bl']; // absentes des sauvegardes créées avant le module Stock
+export const normalizeData = d => ({ ...d, articles: d.articles || [], stockMoves: d.stockMoves || [], bl: d.bl || [] });
 
 export function stable(v) {
   if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';

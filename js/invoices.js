@@ -1,7 +1,7 @@
 import * as db from './database.js';
-import { dupKey, formatNumber, pad, computeTotals, parties } from './invoice-logic.js';
+import { dupKey, formatNumber, pad, computeTotals, parties, addDays, waLink, mailLink, shareMessage } from './invoice-logic.js';
 import { renderInvoices } from './pdf-generator.js';
-import { modal, esc } from './ui.js';
+import { modal, esc, toast } from './ui.js';
 import { download } from './csv.js';
 
 export const DEFAULT_LEGAL = "Facture établie par auto-entrepreneur - Exonérée de TVA (Art. 91 CGI)";
@@ -11,13 +11,14 @@ export const dateSelectsHTML = o => `<div><label for="dm">Date des factures mi-m
 export const getModel = async () => (await db.get('settings', 'model'))?.value || 'classique';
 export const modelSelectHTML = m => `<div><label for="md">Modèle de facture</label><select id="md"><option value="classique"${m === 'classique' ? ' selected' : ''}>Classique (modèle actuel)</option><option value="pro"${m === 'pro' ? ' selected' : ''}>Pro</option></select></div>`;
 export const getShowPeriod = async () => (await db.get('settings', 'showPeriod'))?.value || 'non';
+export const getDelai = async () => { const v = (await db.get('settings', 'delaiPaiement'))?.value; return v === undefined || v === '' ? 30 : Number(v); };
 export const getCity = async () => (await db.get('settings', 'city'))?.value || 'Casablanca';
 export const getLegal = async () => (await db.get('settings', 'legal'))?.value ?? DEFAULT_LEGAL;
 
 // Crée les factures : ignore les doublons, attribue des numéros chronologiques par entrepreneur et par mois.
 // Le compteur est écrit AVANT la facture : un numéro attribué n'est jamais réutilisé, même après suppression.
 export async function createInvoices(drafts, { model } = {}) {
-  model = model || await getModel(); const showPeriod = await getShowPeriod();
+  model = model || await getModel(); const showPeriod = await getShowPeriod(), delai = await getDelai();
   const legal = await getLegal(), city = await getCity(), all = await db.getAll('invoices');
   const keys = new Set(all.map(dupKey)), used = new Set(all.map(i => `${i.entrepreneurId}|${i.number}`));
   const created = [], skipped = [];
@@ -27,7 +28,7 @@ export async function createInvoices(drafts, { model } = {}) {
     let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
     do { n++; number = formatNumber(dy, dm, n); } while (used.has(`${d.entrepreneurId}|${number}`));
     await db.put('counters', { key: ck, value: n });
-    created.push(await db.put('invoices', { ...d, number, legal, city, model, showPeriod }));
+    created.push(await db.put('invoices', { ...d, number, legal, city, model, showPeriod, echeance: delai > 0 ? addDays(d.date, delai) : '' }));
     keys.add(dupKey(d)); used.add(`${d.entrepreneurId}|${number}`);
   }
   return { created, skipped };
@@ -44,16 +45,23 @@ export const pdfBlob = invs => new Blob([renderInvoices(invs)], { type: 'applica
 export const downloadPdf = (invs, name) => download(name, pdfBlob(invs), 'application/pdf');
 
 export function showPdf(invs, name) {
-  const url = URL.createObjectURL(pdfBlob(invs));
-  const m = modal(invs.length > 1 ? `Aperçu — ${invs.length} factures` : `Aperçu — ${invs[0].number}`,
-    `<iframe src="${url}" title="Aperçu PDF" style="width:100%;height:65vh;border:1px solid var(--line)"></iframe>
+  const blob = pdfBlob(invs), url = URL.createObjectURL(blob), one = invs.length === 1 ? invs[0] : null;
+  const m = modal(invs.length > 1 ? `Aperçu — ${invs.length} documents` : `Aperçu — ${invs[0].number}`,
+    `<iframe src="${url}" title="Aperçu PDF" style="width:100%;height:62vh;border:1px solid var(--line)"></iframe>
+     ${one ? `<div class="bar" style="margin-top:8px"><button class="btn" id="shr">Partager…</button><a class="btn" id="wa" target="_blank" rel="noopener" href="${esc(waLink(one))}">WhatsApp</a><a class="btn" id="ml" href="${esc(mailLink(one))}">E-mail</a>
+       <small style="color:var(--muted)">WhatsApp et e-mail ouvrent un message : joignez le PDF téléchargé. Sur téléphone, « Partager… » envoie le fichier directement.</small></div>` : ''}
      <div class="foot"><button class="btn" id="x">Fermer</button><a class="btn p" href="${url}" download="${esc(name)}">Télécharger le PDF</a></div>`);
   m.el.style.maxWidth = '860px';
+  if (one) m.el.querySelector('#shr').onclick = async () => {
+    const file = new File([blob], name, { type: 'application/pdf' });
+    try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: one.number, text: shareMessage(one) }); else toast("Le partage direct n'est pas disponible ici : téléchargez le PDF puis envoyez-le (WhatsApp / e-mail).", true); }
+    catch (e) { if (e.name !== 'AbortError') toast('Partage impossible : ' + e.message, true); }
+  };
   m.el.querySelector('#x').onclick = () => { m.close(); setTimeout(() => URL.revokeObjectURL(url), 500); };
 }
 
 // Facture commerciale : série « FC-AAAA-MM-001 » (compteur par entrepreneur et par mois de la date de facture, jamais réutilisé).
-export async function createCommercial({ e, c, date, lines, exonere, conditions, logoId, stockOut }) {
+export async function createCommercial({ e, c, date, lines, exonere, conditions, logoId, stockOut, echeance }) {
   const t = computeTotals(lines, { exonere }), [y, m] = date.split('-').map(Number), ck = `${e.id}|FC-${y}-${pad(m)}`;
   const used = new Set((await db.getAll('invoices')).filter(i => i.entrepreneurId === e.id).map(i => i.number));
   let n = ((await db.get('counters', ck)) || { value: 0 }).value, number;
@@ -61,5 +69,13 @@ export async function createCommercial({ e, c, date, lines, exonere, conditions,
   await db.put('counters', { key: ck, value: n });
   return db.put('invoices', { kind: 'commerciale', number, date, year: y, month: m, entrepreneurId: e.id, clientId: c.id, ...parties(e, c),
     lines: t.lines, exonere: !!exonere, totalHT: t.totalHT, tva: t.tva, totalTVA: t.totalTVA, totalTTC: t.totalTTC, montant: t.totalTTC,
-    conditions: conditions || '', logoId: logoId || 'ae', stockOut: !!stockOut, legal: exonere ? await getLegal() : '', city: await getCity() });
+    conditions: conditions || '', logoId: logoId || 'ae', stockOut: !!stockOut, echeance: echeance || '', legal: exonere ? await getLegal() : '', city: await getCity() });
+}
+
+// Modification d'une facture commerciale : le numéro reste inchangé, l'ancienne valeur est conservée dans « modifie ».
+export async function updateCommercial(inv, { c, date, lines, exonere, conditions, logoId, stockOut, echeance }) {
+  const t = computeTotals(lines, { exonere }), [y, m] = date.split('-').map(Number);
+  return db.put('invoices', { ...inv, ...parties({ ...inv.entrepreneur }, c), clientId: c.id, date, year: y, month: m, lines: t.lines, exonere: !!exonere, totalHT: t.totalHT, tva: t.tva, totalTVA: t.totalTVA, totalTTC: t.totalTTC,
+    montant: t.totalTTC, conditions: conditions || '', logoId: logoId || 'ae', stockOut: !!stockOut, echeance: echeance || '', legal: exonere ? (inv.legal || await getLegal()) : '',
+    modifie: [...(inv.modifie || []), { at: new Date().toISOString(), ancienTTC: inv.montant, ancienneDate: inv.date }] });
 }
