@@ -49,7 +49,7 @@ export async function renderSettings(root) {
   };
   root.insertAdjacentHTML('beforeend', `<div class="card"><h3>Application</h3><p>Version installée : <b>${APP_VERSION}</b></p>
     <div class="bar"><button class="btn" id="chk">Rechercher une mise à jour</button><button class="btn" id="rst">Réinitialiser le cache de l'application</button></div>
-    <p style="color:var(--muted);font-size:13px">Si vous ne voyez pas les nouveautés après avoir remplacé les fichiers, utilisez ces boutons. Vos données (entrepreneurs, clients, factures…) ne sont jamais supprimées par ces actions.</p></div>`);
+    <p style="color:var(--muted);font-size:13px">Si vous ne voyez pas les nouveautés après avoir remplacé les fichiers, utilisez ces boutons. Vos données (entreprises, clients, factures…) ne sont jamais supprimées par ces actions.</p></div>`);
   root.querySelector("#chk").onclick = async () => {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
     if (!reg) return toast("Le mode hors ligne n'est pas actif sur cette adresse (HTTPS ou localhost requis).", true);

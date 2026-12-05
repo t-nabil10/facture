@@ -1,7 +1,7 @@
 import { createModule, iceError } from './crud.js';
 const n = s => String(s ?? '').trim().toLowerCase();
 export const renderEntrepreneurs = createModule({
-  store: 'entrepreneurs', singular: 'un entrepreneur', csv: true,
+  store: 'entrepreneurs', singular: 'une entreprise', csv: true,
   sample: { nom: 'BENALI', prenom: 'Youssef', ice: '001234567000089', telephone: '0612345678', email: 'youssef@exemple.ma', adresse: '12 RUE IBN SINA MAARIF CASABLANCA', identifiantFiscal: '12345678', numeroAE: '', cin: 'AB123456', rib: '' },
   sortOf: r => `${r.nom} ${r.prenom}`.trim(),
   searchKeys: ['nom', 'prenom', 'ice', 'email', 'telephone'],
@@ -17,6 +17,6 @@ export const renderEntrepreneurs = createModule({
     { key: 'cin', label: 'CNIE' },
     { key: 'rib', label: 'RIB' },
   ],
-  dupCheck: (d, cur, all) => all.some(r => r.id !== cur?.id && r.ice === d.ice) ? 'Doublon : un entrepreneur avec cet ICE existe déjà.' : '',
+  dupCheck: (d, cur, all) => all.some(r => r.id !== cur?.id && r.ice === d.ice) ? 'Doublon : une entreprise avec cet ICE existe déjà.' : '',
   beforeDelete: async () => '', // lot 2 : refusera la suppression si des factures existent
 });

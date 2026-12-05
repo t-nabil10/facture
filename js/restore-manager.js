@@ -6,7 +6,7 @@ import { esc, toast, modal, confirmDlg } from './ui.js';
 import { download } from './csv.js';
 
 export const fmt = iso => new Date(iso).toLocaleString('fr-FR');
-const LABELS = { entrepreneurs: 'Entrepreneurs', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres', articles: 'Articles (stock)', stockMoves: 'Mouvements de stock', bl: 'Bons de livraison' };
+const LABELS = { entrepreneurs: 'Entreprises', clients: 'Clients', groups: 'Groupes', invoices: 'Factures', counters: 'Compteurs', settings: 'Paramètres', articles: 'Articles (stock)', stockMoves: 'Mouvements de stock', bl: 'Bons de livraison' };
 const countsHtml = c => `<table style="min-width:0"><tbody>${Object.keys(LABELS).map(k => `<tr><td>${LABELS[k]}</td><td>${c[k] ?? 0}</td></tr>`).join('')}</tbody></table>`;
 
 async function localState() {
@@ -94,7 +94,7 @@ export async function startupCheck() {
   finally { checking = false; }
 }
 
-const askReplace = (b, label) => confirmDlg(`Remplacer les données locales par ${label} du ${fmt(b.createdAt)} (${b.counts.invoices} facture(s), ${b.counts.entrepreneurs} entrepreneur(s)) ? Une sauvegarde de sécurité sera créée avant, et vous pourrez annuler.`, 'Restaurer');
+const askReplace = (b, label) => confirmDlg(`Remplacer les données locales par ${label} du ${fmt(b.createdAt)} (${b.counts.invoices} facture(s), ${b.counts.entrepreneurs} entreprise(s)) ? Une sauvegarde de sécurité sera créée avant, et vous pourrez annuler.`, 'Restaurer');
 
 export async function restoreNow() {
   const cfg = await gh.getConfig(); if (!cfg) return toast('Configurez d\'abord le dépôt GitHub.', true);

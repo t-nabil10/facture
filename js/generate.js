@@ -10,7 +10,7 @@ const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>$
 function checklist(es, cs, gs, all) {
   const row = (n, label, href, add, extra = '') => `<li class="${n ? 'ok' : 'warn'}">${n ? '✓' : '✗'} <b>${n}</b> ${label}${extra} ${n ? '' : `— <a href="#${href}">${add}</a>`}</li>`;
   const inactive = all.length - gs.length;
-  return `<div class="card"><p><b>Il manque encore des éléments pour générer des factures :</b></p><ul style="list-style:none;padding:0;line-height:2">${row(es.length, 'entrepreneur(s)', 'entrepreneurs', 'ajouter un entrepreneur')}${row(cs.length, 'client(s)', 'clients', 'ajouter un client')}${row(gs.length, 'groupe(s) actif(s)', 'groupes', 'ajouter un groupe', inactive ? ` (${inactive} inactif(s))` : '')}</ul></div>`;
+  return `<div class="card"><p><b>Il manque encore des éléments pour générer des factures :</b></p><ul style="list-style:none;padding:0;line-height:2">${row(es.length, 'entreprise(s)', 'entrepreneurs', 'ajouter une entreprise')}${row(cs.length, 'client(s)', 'clients', 'ajouter un client')}${row(gs.length, 'groupe(s) actif(s)', 'groupes', 'ajouter un groupe', inactive ? ` (${inactive} inactif(s))` : '')}</ul></div>`;
 }
 async function load() {
   const [es, cs, gs] = await Promise.all(['entrepreneurs', 'clients', 'groups'].map(db.getAll));
@@ -21,7 +21,7 @@ export async function renderGenerate(root) {
   const { es, cs, gs, all } = await load();
   if (!es.length || !cs.length || !gs.length) { root.innerHTML = checklist(es, cs, gs, all); return; }
   root.innerHTML = `<form class="card" id="f"><div class="fg">
-    <div><label for="e">Entrepreneur</label><select id="e">${es.map(e => opt(e.id, full(e))).join('')}</select></div>
+    <div><label for="e">Entreprise</label><select id="e">${es.map(e => opt(e.id, full(e))).join('')}</select></div>
     <div><label for="g">Groupe</label><select id="g"></select></div>
     <div><label for="c">Client</label><select id="c">${cs.map(c => opt(c.id, c.nom)).join('')}</select></div>
     <div><label for="m">Mois</label><input id="m" type="month" value="${nowMonth()}" required></div>${dateSelectsHTML(await getDateOpts())}${modelSelectHTML(await getModel())}</div>
@@ -29,7 +29,7 @@ export async function renderGenerate(root) {
   const $ = id => root.querySelector('#' + id);
   const fillGroups = () => {
     const mine = gs.filter(g => g.entrepreneurId === $('e').value);
-    $('g').innerHTML = mine.length ? mine.map(g => opt(g.id, g.description)).join('') : opt('', '— Aucun groupe actif pour cet entrepreneur —');
+    $('g').innerHTML = mine.length ? mine.map(g => opt(g.id, g.description)).join('') : opt('', '— Aucun groupe actif pour cette entreprise —');
     onGroup();
   };
   const onGroup = () => { const g = gs.find(x => x.id === $('g').value); if (g?.clientId) $('c').value = g.clientId; $('info').textContent = g ? `${g.jours} jour(s) · ${fmtMAD(g.montant)} MAD par facture` : ''; };
@@ -51,7 +51,7 @@ export async function renderMass(root) {
   const { es, cs, gs, all } = await load();
   if (!es.length || !gs.length) { root.innerHTML = checklist(es, cs, gs, all); return; }
   root.innerHTML = `<div class="card"><h3>1. Sélection</h3>
-    <div class="fg"><div class="full"><label>Entrepreneurs</label><div id="es">${es.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" checked> ${esc(full(e))}</label>`).join('')}</div></div>
+    <div class="fg"><div class="full"><label>Entreprises</label><div id="es">${es.map(e => `<label class="chk"><input type="checkbox" value="${e.id}" checked> ${esc(full(e))}</label>`).join('')}</div></div>
     <div class="full"><label>Groupes</label><div id="gs"></div></div>
     <div><label for="m">Mois de départ</label><input id="m" type="month" value="${nowMonth()}"></div>
     <div><label for="n">Nombre de mois</label><input id="n" type="number" min="1" max="24" value="1"></div>${dateSelectsHTML(await getDateOpts())}${modelSelectHTML(await getModel())}</div>
@@ -74,7 +74,7 @@ export async function renderMass(root) {
       for (const d of makeDrafts(e, c, g, yy, mm, { dateMi: $('dm').value, dateFin: $('df').value })) rows.push({ d, g, e, c, status: existing.has(dupKey(d)) ? 'doublon' : 'nouvelle' });
     }
     const news = rows.filter(r => r.status === 'nouvelle'), total = news.reduce((s, r) => s + r.d.montant, 0);
-    $('recap').innerHTML = `<div class="card"><h3>2. Récapitulatif</h3><div class="tw"><table><thead><tr><th>Entrepreneur</th><th>Groupe</th><th>Client</th><th>Période</th><th>Montant</th><th>Statut</th></tr></thead><tbody>` +
+    $('recap').innerHTML = `<div class="card"><h3>2. Récapitulatif</h3><div class="tw"><table><thead><tr><th>Entreprise</th><th>Groupe</th><th>Client</th><th>Période</th><th>Montant</th><th>Statut</th></tr></thead><tbody>` +
       rows.map(r => r.d ? `<tr><td>${esc(full(r.e))}</td><td>${esc(r.g.description)}</td><td>${esc(r.c.nom)}</td><td>${fmtDate(r.d.periodStart)} → ${fmtDate(r.d.periodEnd)}</td><td>${fmtMAD(r.d.montant)}</td><td class="${r.status === 'nouvelle' ? 'ok' : 'warn'}">${r.status === 'nouvelle' ? 'Nouvelle' : 'Doublon — ignorée'}</td></tr>`
         : `<tr><td>${esc(full(r.e))}</td><td>${esc(r.g.description)}</td><td>—</td><td>${MONTHS[r.mm - 1]} ${r.yy}</td><td></td><td class="warn">Ignoré : aucun client défini sur le groupe</td></tr>`).join('') +
       `</tbody></table></div><p><b>${news.length}</b> facture(s) à créer — total <b>${fmtMAD(total)} MAD</b></p>

@@ -19,7 +19,7 @@ import { initSync, getSbStatus, sbConnected, hhmm } from './supabase-sync.js';
 
 const ROUTES = {
   dashboard: ['Tableau de bord', renderDashboard],
-  entrepreneurs: ['Entrepreneurs', renderEntrepreneurs],
+  entrepreneurs: ['Entreprises', renderEntrepreneurs],
   clients: ['Clients', renderClients],
   groupes: ['Groupes', renderGroups],
   generer: ['Génération individuelle', renderGenerate],

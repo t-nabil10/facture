@@ -1,10 +1,10 @@
-# Facturation en masse — auto-entrepreneurs
+# Facturation en masse — entreprises
 
 Application web (PWA) 100 % locale : HTML/CSS/JavaScript, IndexedDB, service worker. Aucune base de données externe, aucun serveur personnel, aucune dépendance (générateur PDF et lecteur CSV intégrés).
 Elle fonctionne hors ligne après le premier chargement et sauvegarde automatiquement ses données dans un dépôt GitHub **privé**.
 
 ## Fonctions
-Entrepreneurs, clients, groupes de facturation · génération individuelle et en masse (récapitulatif, anti-doublons) · numérotation `F-AAAA-MM-001` par entrepreneur et par mois (jamais réutilisée) · PDF au modèle fourni (logo, montant en lettres, signature) · historique filtrable, export CSV, suppression journalisée · tableau de bord · sauvegarde GitHub automatique, restauration automatique, conflits, annulation · export/import JSON · installation sur Android, iPhone, Windows, macOS.
+Entreprises, clients, groupes de facturation · génération individuelle et en masse (récapitulatif, anti-doublons) · numérotation `F-AAAA-MM-001` par entrepreneur et par mois (jamais réutilisée) · PDF au modèle fourni (logo, montant en lettres, signature) · historique filtrable, export CSV, suppression journalisée · tableau de bord · sauvegarde GitHub automatique, restauration automatique, conflits, annulation · export/import JSON · installation sur Android, iPhone, Windows, macOS.
 
 ## Facture commerciale (articles, TVA, HT / TTC)
 Menu **Facture commerciale** : émetteur (un entrepreneur), client, date, puis autant d'articles que nécessaire (désignation, quantité, prix unitaire HT, taux de TVA 20 / 14 / 10 / 7 / 0 %). Les totaux se calculent en direct : total HT, TVA **par taux**, total TTC et montant en lettres. Choix « Exonéré de TVA (auto-entrepreneur) » : pas de colonne TVA, TTC = HT.
@@ -61,7 +61,7 @@ Menu **Stock** : catalogue d'articles (référence, désignation, unité, prix d
 - Numéros : un compteur par entrepreneur et par mois ; un numéro supprimé n'est jamais réattribué.
 
 ## Import CSV
-Boutons **Modèle CSV**, **Importer CSV** et **Exporter CSV** sur les pages Entrepreneurs et Clients. Séparateur `;` (ou `,`), encodage UTF-8. La première ligne contient les en-têtes (libellés du modèle). Obligatoires : Nom, Prénom, ICE (entrepreneurs) ; Nom (clients). L'ICE doit avoir 15 chiffres ; les doublons (même ICE) et les lignes invalides sont ignorés et comptés dans le bilan. Excel supprime les 0 du début : l'import les rétablit pour l'ICE et le téléphone (ex. 648403812 → 0648403812). Supprimez la ligne d'exemple du modèle avant d'importer vos données.
+Boutons **Modèle CSV**, **Importer CSV** et **Exporter CSV** sur les pages Entreprises et Clients. Séparateur `;` (ou `,`), encodage UTF-8. La première ligne contient les en-têtes (libellés du modèle). Obligatoires : Nom, Prénom, ICE (entrepreneurs) ; Nom (clients). L'ICE doit avoir 15 chiffres ; les doublons (même ICE) et les lignes invalides sont ignorés et comptés dans le bilan. Excel supprime les 0 du début : l'import les rétablit pour l'ICE et le téléphone (ex. 648403812 → 0648403812). Supprimez la ligne d'exemple du modèle avant d'importer vos données.
 
 ## 1. Déploiement sur GitHub Pages (code public)
 1. Créez un dépôt **public** `facturation-app` sur GitHub.
@@ -115,9 +115,10 @@ Après avoir remplacé les fichiers, l'ancienne version reste affichée jusqu'à
 Testés : CRUD, import/export CSV, génération individuelle et en masse, doublons, numérotation, PDF, historique, hors ligne (rechargement, données, création de facture et PDF), sauvegarde auto/hors ligne/reprise, restauration automatique, conflit, annulation, sauvegardes corrompues, import JSON corrompu.
 **Non testés** : API GitHub réelle, installation sur Android/iPhone/Windows/macOS, rendu sur mobile réel, notification de mise à jour entre deux versions. Vérifiez ces points avec votre propre dépôt et vos appareils.
 
-## Version téléphone + synchronisation temps réel (v10)
+## Version téléphone + synchronisation multi-comptes (v11)
 - **Téléphone (≤ 800 px)** : barre de navigation en bas (Accueil, Facture, Historique, Stock, **Plus**) ; « Plus » ouvre une feuille avec toutes les autres pages. La barre se masque pendant la saisie au clavier, respecte les zones sûres iPhone/Android, et la pastille d'état (synchro / hors ligne) est dans l'en-tête. Sur ordinateur le menu latéral reste inchangé.
-- **Synchronisation Supabase (temps réel)** : page **Sauvegarde > Synchronisation temps réel**. Se connecter avec e-mail + mot de passe (même compte sur tous les appareils). Une modification faite sur un appareil apparaît sur les autres en quelques secondes (WebSocket Supabase) ; la vérification périodique (1 min) sert de filet de sécurité.
+- **Synchronisation Supabase (temps réel)** : page **Sauvegarde > Synchronisation temps réel**. Chaque personne se connecte avec son propre e-mail + mot de passe. Les appareils d’une même personne utilisent le même compte ; les comptes différents ne partagent pas leurs données. Une modification apparaît sur les autres appareils du même compte en quelques secondes (WebSocket Supabase).
+- **Comptes séparés** : créez chaque compte depuis Supabase > Authentication > Users > Add user (désactivez les inscriptions publiques si elles ne sont pas souhaitées). Les données locales IndexedDB sont séparées par identifiant utilisateur ; un changement de compte ouvre sa propre base locale. L’ancienne base est migrée uniquement lorsque l’adresse e-mail déjà mémorisée correspond au compte qui se connecte.
 - **Table dédiée `sync_facturation`** (distincte de `sync_state` utilisée par l'application Suivi Heures) : exécuter une fois `supabase-facturation.sql` dans Supabase > SQL Editor.
 - **Fusion** : enregistrement par enregistrement (le plus récent gagne), suppressions propagées (pierres tombales conservées 90 jours), compteurs de numéros = le plus grand (un numéro n'est jamais réutilisé). Fonctionne hors ligne : l'envoi se fait au retour d'internet.
 - **Restauration** (GitHub / JSON / annulation) : la version restaurée devient la référence et les autres appareils s'alignent dessus (une copie de sécurité locale est gardée, annulable).

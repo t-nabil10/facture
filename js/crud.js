@@ -32,7 +32,7 @@ export function createModule(cfg) {
     function draw() {
       const n = norm(q);
       const shown = rows.filter(r => !n || searchKeys.some(k => norm(r[k]).includes(n)));
-      if (!shown.length) { list.innerHTML = `<div class="empty">${rows.length ? 'Aucun résultat.' : `Aucun ${esc(singular.replace(/^un /,''))} pour le moment. Cliquez sur « Ajouter ${esc(singular)} ».`}</div>`; return; }
+      if (!shown.length) { list.innerHTML = `<div class="empty">${rows.length ? 'Aucun résultat.' : `${singular.startsWith('une ') ? 'Aucune' : 'Aucun'} ${esc(singular.replace(/^(un|une) /,''))} pour le moment. Cliquez sur « Ajouter ${esc(singular)} ».`}</div>`; return; }
       const cols = fields.filter(f => f.list);
       list.innerHTML = `<table><thead><tr>${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}<th></th></tr></thead><tbody>` +
         shown.map(r => `<tr>${cols.map(f => `<td>${esc(show(f, r[f.key]))}</td>`).join('')}<td class="act">

@@ -1,7 +1,14 @@
 // Couche IndexedDB. Chaque écriture "normale" incrémente la révision locale
 // (meta/revision) et marque les données comme non sauvegardées (meta/dirty) :
 // github-backup.js et restore-manager.js s'appuieront dessus (lot 3).
-const DB_NAME = 'facturation', VERSION = 3;
+let DB_NAME = (() => {
+  try {
+    const c = JSON.parse(localStorage.getItem('facturationSB') || '{}');
+    return c.userId ? `facturation_user_${String(c.userId).replace(/[^a-zA-Z0-9_-]/g, '')}` : 'facturation';
+  } catch { return 'facturation'; }
+})();
+const VERSION = 3;
+let activeScope = (() => { try { return JSON.parse(localStorage.getItem('facturationSB') || '{}').userId || null; } catch { return null; } })();
 export const STORES = ['entrepreneurs','clients','groups','invoices','counters','settings','backupLog','restoreLog','meta','articles','stockMoves','bl'];
 const KEYED = new Set(['settings','meta','counters']); // keyPath "key", sinon "id"
 const NO_TOUCH = new Set(['meta','backupLog','restoreLog']);
@@ -20,6 +27,74 @@ export function openDB() {
     r.onerror = () => rej(r.error);
   });
   return dbp;
+}
+
+// Chaque compte Supabase dispose de sa propre base IndexedDB sur cet appareil.
+// Les données historiques ne sont migrées que si l'adresse déjà mémorisée correspond
+// au compte qui se connecte (évite de transférer les données du propriétaire à un ami).
+export function getAccountScope() { return activeScope; }
+
+function openNamedDB(name) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(name, VERSION);
+    r.onupgradeneeded = () => {
+      for (const s of STORES)
+        if (!r.result.objectStoreNames.contains(s))
+          r.result.createObjectStore(s, { keyPath: KEYED.has(s) ? 'key' : 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+
+export async function setAccountScope(userId, migrateLegacy = false) {
+  if (!userId) throw new Error('Identifiant du compte Supabase manquant.');
+  const cleanId = String(userId).replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cleanId) throw new Error('Identifiant du compte invalide.');
+  const nextName = `facturation_user_${cleanId}`;
+  if (DB_NAME === nextName && activeScope === userId) return;
+  const oldName = DB_NAME;
+  const oldDb = await openDB();
+  oldDb.close();
+  dbp = null;
+  DB_NAME = nextName;
+  activeScope = userId;
+  const target = await openDB();
+
+  if (migrateLegacy && oldName === 'facturation') {
+    const source = await openNamedDB('facturation');
+    const counts = await new Promise((resolve, reject) => {
+      const t = target.transaction(STORES, 'readonly');
+      const reqs = STORES.map(name => t.objectStore(name).count());
+      t.oncomplete = () => resolve(reqs.map(r => r.result).reduce((a, b) => a + b, 0));
+      t.onerror = t.onabort = () => reject(t.error);
+    });
+    if (counts === 0) {
+      await new Promise((resolve, reject) => {
+        const read = source.transaction(STORES, 'readonly');
+        const rows = {};
+        for (const name of STORES) {
+          const req = read.objectStore(name).getAll();
+          req.onsuccess = () => { rows[name] = req.result || []; };
+        }
+        read.oncomplete = () => {
+          const write = target.transaction(STORES, 'readwrite');
+          for (const name of STORES) for (const row of (rows[name] || [])) {
+            if (name === 'meta' && ['sbVer','sbRev','sbSeen','sbEpoch','sbForce'].includes(row.key)) continue;
+            write.objectStore(name).put(row);
+          }
+          write.oncomplete = resolve;
+          write.onerror = write.onabort = () => reject(write.error || new Error('Migration locale impossible'));
+        };
+        read.onerror = read.onabort = () => reject(read.error || new Error('Lecture des anciennes données impossible'));
+      });
+    }
+    source.close();
+    // La nouvelle base doit effectuer sa propre première synchronisation.
+    await tx('meta', 'readwrite', o => o.put({ key: 'sbSeen', value: false }));
+    await tx('meta', 'readwrite', o => o.put({ key: 'sbVer', value: null }));
+    await tx('meta', 'readwrite', o => o.put({ key: 'sbRev', value: -1 }));
+  }
 }
 
 function tx(store, mode, fn) {

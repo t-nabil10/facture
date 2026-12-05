@@ -15,14 +15,14 @@ export async function renderCommercial(root) {
   const es = (await db.getAll('entrepreneurs')).sort((a, b) => full(a).localeCompare(full(b))), cs = (await db.getAll('clients')).sort((a, b) => a.nom.localeCompare(b.nom));
   if (!es.length || !cs.length) {
     const li = (n, l, h) => `<li class="${n ? 'ok' : 'warn'}">${n ? '✓' : '✗'} <b>${n}</b> ${l} ${n ? '' : `— <a href="#${h}">ajouter</a>`}</li>`;
-    root.innerHTML = `<div class="card"><p><b>Il manque encore des éléments pour créer une facture commerciale :</b></p><ul style="list-style:none;padding:0;line-height:2">${li(es.length, 'entrepreneur(s)', 'entrepreneurs')}${li(cs.length, 'client(s)', 'clients')}</ul></div>`; return;
+    root.innerHTML = `<div class="card"><p><b>Il manque encore des éléments pour créer une facture commerciale :</b></p><ul style="list-style:none;padding:0;line-height:2">${li(es.length, 'entreprise(s)', 'entrepreneurs')}${li(cs.length, 'client(s)', 'clients')}</ul></div>`; return;
   }
   const logos = (await db.get('settings', 'logos'))?.value || [];
   const arts = (await db.getAll('articles')).sort((a, b) => a.designation.localeCompare(b.designation)), sm = await stockMap();
   const pf = takePrefill(), delai = await getDelai(); let editInv = null, bl = null;
   if (pf?.mode === 'edit') editInv = await db.get('invoices', pf.id); if (pf?.mode === 'bl') bl = await db.get('bl', pf.id);
   root.innerHTML = `<form class="card" id="f">${editInv ? `<div class="card" style="background:#fff8e6"><b>Modification de la facture ${esc(editInv.number)}</b> — le numéro et les paiements enregistrés sont conservés ; l'ancien montant est gardé dans l'historique des modifications.</div>` : ''}${bl ? `<div class="card" style="background:#eef6ff"><b>Facturation du bon de livraison ${esc(bl.number)}</b> — la sortie de stock a déjà été faite à la livraison (case décochée). Complétez les prix si besoin.</div>` : ''}<div class="fg">
-    <div><label for="e">Émetteur (entrepreneur)</label><select id="e">${es.map(e => `<option value="${e.id}">${esc(full(e))}</option>`).join('')}</select></div>
+    <div><label for="e">Émetteur (entreprise)</label><select id="e">${es.map(e => `<option value="${e.id}">${esc(full(e))}</option>`).join('')}</select></div>
     <div><label for="c">Client</label><select id="c">${cs.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select></div>
     <div><label for="d">Date de facture</label><input id="d" type="date" value="${today()}" required></div>
     <div><label for="x">TVA</label><select id="x"><option value="tva">Soumis à TVA (taux par article)</option><option value="exo">Exonéré de TVA (auto-entrepreneur)</option></select></div>

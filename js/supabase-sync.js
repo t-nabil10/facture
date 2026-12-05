@@ -31,7 +31,12 @@ export const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digi
 
 // ---------- Auth + REST ----------
 const err = async (r, fb) => { let m = ''; try { const j = await r.json(); m = j.error_description || j.msg || j.message || j.error || ''; } catch {} return Object.assign(new Error(m || `${fb} (${r.status})`), { status: r.status }); };
-function session(j) { cfg.access = j.access_token; cfg.refresh = j.refresh_token; cfg.exp = Date.now() + (j.expires_in || 3600) * 1000; save(); rtAuth(j.access_token); }
+function session(j) {
+  cfg.access = j.access_token; cfg.refresh = j.refresh_token;
+  if (j.user?.id) cfg.userId = j.user.id;
+  cfg.exp = Date.now() + (j.expires_in || 3600) * 1000;
+  save(); rtAuth(j.access_token);
+}
 async function token() {
   if (!cfg.refresh) throw Object.assign(new Error('non connecté'), { status: 401 });
   if (cfg.access && cfg.exp - 60000 > Date.now()) return cfg.access;
@@ -99,6 +104,10 @@ export function schedule(ms = 1500) {
 
 export async function syncNow(quiet = false) {
   if (!sbConnected()) { if (!quiet) toast('Connectez-vous à Supabase (page Sauvegarde).', true); return; }
+  if (!cfg.userId || db.getAccountScope() !== cfg.userId) {
+    if (!quiet) toast('Le compte local n’est pas encore initialisé. Reconnectez-vous.', true);
+    return;
+  }
   if (busy) { again = true; return; }
   if (navigator.onLine === false) return setSt('offline');
   clearTimeout(timer); busy = true; setSt('sync');
@@ -167,11 +176,17 @@ async function onRestored() {
 // ---------- Connexion ----------
 export async function login(email, password) {
   if (!email || !password) throw new Error('Saisissez votre e-mail et votre mot de passe.');
+  const previousEmail = String(cfg.email || '').trim().toLowerCase();
   const r = await fetch(SB_URL + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
   if (!r.ok) throw await err(r, 'connexion refusée');
-  cfg.email = email; cfg.sync = true; session(await r.json()); save();
-  rtStop(); rtConnect(); syncNow(true);
-  dispatchEvent(new CustomEvent('sb-status'));
+  const data = await r.json();
+  if (!data.user?.id) throw new Error('Supabase n’a pas retourné l’identifiant du compte.');
+  cfg.email = email; cfg.sync = true; session(data); save();
+  // Migration de l'ancienne base uniquement si l'e-mail mémorisé correspond au compte.
+  await db.setAccountScope(data.user.id, !!previousEmail && previousEmail === email.trim().toLowerCase());
+  rtStop();
+  // Redémarrage propre : toutes les pages et sauvegardes utiliseront la base de ce compte.
+  location.reload();
 }
 export function logout() { cfg.access = cfg.refresh = ''; cfg.exp = 0; save(); rtStop(); setSt('off'); }
 export function setAuto(on) { cfg.sync = !!on; save(); if (on) { rtConnect(); syncNow(true); } else { rtStop(); setSt('off'); } dispatchEvent(new CustomEvent('sb-status')); }
@@ -221,14 +236,38 @@ async function rtConnect() {
   w.onerror = () => { try { w.close(); } catch {} };
 }
 
-export function initSync() {
+export async function initSync() {
   addEventListener('data-changed', () => schedule(1500));
   addEventListener('data-restored', onRestored);
   addEventListener('online', () => { rtConnect(); syncNow(true); });
   addEventListener('offline', () => { if (sbConnected()) setSt('offline'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { rtConnect(); syncNow(true); } });
-  setInterval(() => { if (!document.hidden) syncNow(true); }, 60000); // filet de sécurité (appareil en veille, coupure réseau…)
-  if (sbConnected()) { setSt('pending'); syncNow(true); rtConnect(); } else setSt('off');
+  setInterval(() => { if (!document.hidden) syncNow(true); }, 60000);
+  if (sbConnected()) {
+    try {
+      if (!cfg.userId) {
+        const access = await token();
+        const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + access } });
+        if (!r.ok) throw await err(r, 'impossible de vérifier le compte');
+        const user = await r.json();
+        if (!user.id) throw new Error('Identifiant utilisateur Supabase introuvable.');
+        cfg.userId = user.id; save();
+        // Ancienne version : la base locale existante appartient au compte dont l'e-mail est mémorisé.
+        await db.setAccountScope(user.id, !!cfg.email);
+        location.reload();
+        return;
+      }
+      if (db.getAccountScope() !== cfg.userId) {
+        await db.setAccountScope(cfg.userId, false);
+        location.reload();
+        return;
+      }
+      setSt('pending'); syncNow(true); rtConnect();
+    } catch (e) {
+      console.warn('Initialisation du compte Supabase', e);
+      setSt('error', e.message || 'Vérification du compte impossible');
+    }
+  } else setSt('off');
 }
 
 // ---------- Carte « Synchronisation » (page Sauvegarde) ----------

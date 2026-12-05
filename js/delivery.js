@@ -39,7 +39,7 @@ export async function renderBL(root) {
 
   async function form() {
     const es = (await db.getAll('entrepreneurs')).sort((a, b) => full(a).localeCompare(full(b))), cs = (await db.getAll('clients')).sort((a, b) => a.nom.localeCompare(b.nom));
-    if (!es.length || !cs.length) return toast("Créez d'abord au moins un entrepreneur et un client.", true);
+    if (!es.length || !cs.length) return toast("Créez d'abord au moins une entreprise et un client.", true);
     const logos = (await db.get('settings', 'logos'))?.value || [], arts = (await db.getAll('articles')).sort((a, b) => a.designation.localeCompare(b.designation)), sm = await stockMap();
     root.innerHTML = `<form class="card" id="f"><div class="fg"><div><label for="e">Émetteur</label><select id="e">${es.map(e => `<option value="${e.id}">${esc(full(e))}</option>`).join('')}</select></div>
       <div><label for="c">Client</label><select id="c">${cs.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select></div><div><label for="d">Date de livraison</label><input id="d" type="date" value="${today()}" required></div>

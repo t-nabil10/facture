@@ -33,7 +33,7 @@ export async function renderHistory(root) {
   const load = async () => { all = (await db.getAll('invoices')).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); for (const id of [...sel]) if (!all.some(i => i.id === id)) sel.delete(id); };
   await load();
   root.innerHTML = `<div class="filters">
-    <select id="fe" aria-label="Entrepreneur"></select><input id="fei" placeholder="ICE entrepreneur">
+    <select id="fe" aria-label="Entreprise"></select><input id="fei" placeholder="ICE entreprise">
     <input id="fc" placeholder="Client"><input id="fci" placeholder="ICE client">
     <input id="fm" type="month" aria-label="Mois"><input id="fn" placeholder="N° de facture">
     <select id="fs" aria-label="Statut"><option value="">Tous les statuts</option>${Object.entries(STATUS_LABELS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
@@ -46,7 +46,7 @@ export async function renderHistory(root) {
     && (!f.ci || (i.client.ice || '').includes(f.ci)) && (!f.m || `${i.year}-${pad(i.month)}` === f.m) && (!f.n || low(i.number).includes(low(f.n))) && (!f.s || st(i) === f.s));
   const selected = () => [...sel].map(id => all.find(i => i.id === id)).filter(Boolean);
   const scope = () => selected().length ? selected() : filtered();     // la sélection a priorité sur les filtres
-  const fillEnt = () => { const seen = new Map(all.map(i => [i.entrepreneurId, nm(i)])); $('fe').innerHTML = '<option value="">Tous les entrepreneurs</option>' + [...seen].map(([id, n]) => `<option value="${id}"${f.e === id ? ' selected' : ''}>${esc(n)}</option>`).join(''); };
+  const fillEnt = () => { const seen = new Map(all.map(i => [i.entrepreneurId, nm(i)])); $('fe').innerHTML = '<option value="">Toutes les entreprises</option>' + [...seen].map(([id, n]) => `<option value="${id}"${f.e === id ? ' selected' : ''}>${esc(n)}</option>`).join(''); };
 
   function updateSel() {
     const rows = filtered(), n = rows.filter(i => sel.has(i.id)).length, all_ = $('selall');
@@ -58,7 +58,7 @@ export async function renderHistory(root) {
   const draw = () => {
     const rows = filtered(), reste = rows.filter(i => i.kind !== 'avoir').reduce((s, i) => s + solde(i, all).reste, 0);
     $('count').textContent = `${rows.length} document(s) · Reste à encaisser sur la sélection : ${fmtMAD(reste)} MAD`;
-    $('list').innerHTML = rows.length ? `<table class="nw" style="min-width:1450px"><thead><tr><th><input type="checkbox" id="selall" aria-label="Tout sélectionner"></th><th>N°</th><th>Entrepreneur</th><th>ICE entr.</th><th>Client</th><th>ICE client</th><th>Mois</th><th>Année</th><th style="text-align:right">Montant</th><th style="text-align:right">Reste</th><th>Statut</th><th>Créée le</th><th></th></tr></thead><tbody>` +
+    $('list').innerHTML = rows.length ? `<table class="nw" style="min-width:1450px"><thead><tr><th><input type="checkbox" id="selall" aria-label="Tout sélectionner"></th><th>N°</th><th>Entreprise</th><th>ICE entreprise</th><th>Client</th><th>ICE client</th><th>Mois</th><th>Année</th><th style="text-align:right">Montant</th><th style="text-align:right">Reste</th><th>Statut</th><th>Créée le</th><th></th></tr></thead><tbody>` +
       rows.map(i => { const s = st(i), [lb, cl] = STATUS_LABELS[s];
         return `<tr><td><input type="checkbox" data-sel="${i.id}" ${sel.has(i.id) ? 'checked' : ''} aria-label="Sélectionner ${esc(i.number)}"></td><td>${esc(i.number)}</td><td>${esc(nm(i))}</td><td>${esc(i.entrepreneur.ice)}</td><td>${esc(i.client.nom)}</td><td>${esc(i.client.ice)}</td><td>${MONTHS[i.month - 1]}</td><td>${i.year}</td><td style="text-align:right" class="${i.kind === 'avoir' ? 'warn' : ''}">${fmtMAD(i.montant)}</td><td style="text-align:right">${i.kind === 'avoir' ? '—' : fmtMAD(solde(i, all).reste)}</td><td class="${cl}">${lb}</td><td>${fmtDate(i.createdAt.slice(0, 10))}</td>
         <td class="act"><button class="btn s" data-v="${i.id}">Consulter</button> ${i.kind === 'avoir' ? '' : `<button class="btn s" data-pay="${i.id}">Paiements</button> `}<button class="btn s" data-more="${i.id}">Plus ▾</button></td></tr>`; }).join('') + '</tbody></table>'
@@ -132,12 +132,12 @@ export async function renderHistory(root) {
   $('csv').onclick = () => {
     const rows = scope().map(i => ({ number: i.number, ent: nm(i), ei: i.entrepreneur.ice, cl: i.client.nom, ci: i.client.ice, mois: MONTHS[i.month - 1], an: i.year, montant: Number(i.montant).toFixed(2), reste: i.kind === 'avoir' ? '' : solde(i, all).reste.toFixed(2), statut: STATUS_LABELS[st(i)][0], ech: i.echeance || '', cree: i.createdAt.slice(0, 10) }));
     if (!rows.length) return toast('Rien à exporter.', true);
-    download('historique-factures.csv', toCSV(rows, [['number', 'Numéro'], ['ent', 'Entrepreneur'], ['ei', 'ICE entrepreneur'], ['cl', 'Client'], ['ci', 'ICE client'], ['mois', 'Mois'], ['an', 'Année'], ['montant', 'Montant MAD'], ['reste', 'Reste à payer'], ['statut', 'Statut'], ['ech', 'Échéance'], ['cree', 'Date de création']].map(([key, label]) => ({ key, label }))));
+    download('historique-factures.csv', toCSV(rows, [['number', 'Numéro'], ['ent', 'Entreprise'], ['ei', 'ICE entreprise'], ['cl', 'Client'], ['ci', 'ICE client'], ['mois', 'Mois'], ['an', 'Année'], ['montant', 'Montant MAD'], ['reste', 'Reste à payer'], ['statut', 'Statut'], ['ech', 'Échéance'], ['cree', 'Date de création']].map(([key, label]) => ({ key, label }))));
   };
   $('cnt').onclick = async () => {
     const names = new Map(all.map(i => [i.entrepreneurId, nm(i)])); (await db.getAll('entrepreneurs')).forEach(e => names.set(e.id, `${e.nom} ${e.prenom || ''}`.trim()));
     const cs = (await db.getAll('counters')).sort((a, b) => a.key.localeCompare(b.key));
-    const m = modal('Compteurs de numérotation', cs.length ? `<div class="tw"><table style="min-width:0"><thead><tr><th>Entrepreneur</th><th>Série / mois</th><th>Dernier n°</th></tr></thead><tbody>${cs.map(c => { const [id, ym] = c.key.split('|'); return `<tr><td>${esc(names.get(id) || id)}</td><td>${esc(ym)}</td><td>${String(c.value).padStart(3, '0')}</td></tr>`; }).join('')}</tbody></table></div><div class="foot"><button class="btn" id="cx">Fermer</button></div>` : '<p>Aucun compteur.</p><div class="foot"><button class="btn" id="cx">Fermer</button></div>');
+    const m = modal('Compteurs de numérotation', cs.length ? `<div class="tw"><table style="min-width:0"><thead><tr><th>Entreprise</th><th>Série / mois</th><th>Dernier n°</th></tr></thead><tbody>${cs.map(c => { const [id, ym] = c.key.split('|'); return `<tr><td>${esc(names.get(id) || id)}</td><td>${esc(ym)}</td><td>${String(c.value).padStart(3, '0')}</td></tr>`; }).join('')}</tbody></table></div><div class="foot"><button class="btn" id="cx">Fermer</button></div>` : '<p>Aucun compteur.</p><div class="foot"><button class="btn" id="cx">Fermer</button></div>');
     m.el.querySelector('#cx').onclick = m.close;
   };
 }
