@@ -2,10 +2,12 @@ import * as db from './database.js';
 import * as gh from './github-backup.js';
 import * as rm from './restore-manager.js';
 import { esc, toast, confirmDlg } from './ui.js';
+import { renderSyncCard } from './supabase-sync.js';
 
 export async function renderBackup(root) {
   const cfg = await gh.getConfig();
   root.innerHTML = `
+  <div id="sbcard"></div>
   <div class="card"><h3>État</h3><p id="st" style="font-weight:600"></p><p id="meta" style="color:var(--muted)"></p>
     <div class="bar"><button class="btn p" id="now">Sauvegarder maintenant</button><button class="btn" id="rest">Restaurer maintenant</button><button class="btn" id="pick">Choisir une sauvegarde</button><button class="btn" id="undo">Annuler la dernière restauration</button></div></div>
   <form class="card" id="cf"><h3>Dépôt GitHub privé</h3><div class="fg">
@@ -19,6 +21,7 @@ export async function renderBackup(root) {
   <div class="card"><h3>Sauvegarde manuelle</h3><div class="bar"><button class="btn" id="exp">Exporter tout en JSON</button><button class="btn" id="imp">Importer un fichier JSON</button><input type="file" id="file" accept=".json,application/json" hidden></div></div>
   <div class="card"><h3>Historique</h3><div id="logs"></div></div>`;
   const $ = id => root.querySelector('#' + id);
+  renderSyncCard($('sbcard'));
   const LBL = { saved: 'Sauvegardé', saving: 'Sauvegarde en cours…', pending: 'En attente', error: 'Erreur de sauvegarde', disabled: 'Sauvegarde GitHub non configurée' };
 
   async function paint() {

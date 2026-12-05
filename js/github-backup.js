@@ -74,7 +74,7 @@ export async function backupNow({ force = false } = {}) {
     if (!v.ok) throw new Error('Sauvegarde locale invalide, envoi annulé : ' + v.error);
     // Garde-fou : ne jamais écraser une sauvegarde GitHub plus récente qui n'a pas été vue par cet appareil.
     const rt = await readText(cfg, 'backups/backup-latest.json');
-    if (rt != null) { const pr = await parseBackup(rt); if (pr.ok && pr.backup.checksum !== bk.checksum && pr.backup.checksum !== (await db.getMeta('syncedChecksum'))) { setStatus('error', 'Conflit : la sauvegarde GitHub a changé depuis la dernière synchronisation'); dispatchEvent(new CustomEvent('sync-needed')); return false; } }
+    if (rt != null && !db.syncActive()) { const pr = await parseBackup(rt); if (pr.ok && pr.backup.checksum !== bk.checksum && pr.backup.checksum !== (await db.getMeta('syncedChecksum'))) { setStatus('error', 'Conflit : la sauvegarde GitHub a changé depuis la dernière synchronisation'); dispatchEvent(new CustomEvent('sync-needed')); return false; } }
     const text = JSON.stringify(bk), name = `backups/backup-${stamp(bk.createdAt)}.json`;
     await writeText(cfg, name, text, `Sauvegarde ${bk.createdAt}`); await verifyRemote(cfg, name, bk.checksum);
     await writeText(cfg, 'backups/backup-latest.json', text, `Dernière sauvegarde ${bk.createdAt}`); await verifyRemote(cfg, 'backups/backup-latest.json', bk.checksum);

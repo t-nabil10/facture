@@ -114,3 +114,12 @@ Après avoir remplacé les fichiers, l'ancienne version reste affichée jusqu'à
 ## 7. État des tests (réalisés dans Chromium, API GitHub simulée)
 Testés : CRUD, import/export CSV, génération individuelle et en masse, doublons, numérotation, PDF, historique, hors ligne (rechargement, données, création de facture et PDF), sauvegarde auto/hors ligne/reprise, restauration automatique, conflit, annulation, sauvegardes corrompues, import JSON corrompu.
 **Non testés** : API GitHub réelle, installation sur Android/iPhone/Windows/macOS, rendu sur mobile réel, notification de mise à jour entre deux versions. Vérifiez ces points avec votre propre dépôt et vos appareils.
+
+## Version téléphone + synchronisation temps réel (v10)
+- **Téléphone (≤ 800 px)** : barre de navigation en bas (Accueil, Facture, Historique, Stock, **Plus**) ; « Plus » ouvre une feuille avec toutes les autres pages. La barre se masque pendant la saisie au clavier, respecte les zones sûres iPhone/Android, et la pastille d'état (synchro / hors ligne) est dans l'en-tête. Sur ordinateur le menu latéral reste inchangé.
+- **Synchronisation Supabase (temps réel)** : page **Sauvegarde > Synchronisation temps réel**. Se connecter avec e-mail + mot de passe (même compte sur tous les appareils). Une modification faite sur un appareil apparaît sur les autres en quelques secondes (WebSocket Supabase) ; la vérification périodique (1 min) sert de filet de sécurité.
+- **Table dédiée `sync_facturation`** (distincte de `sync_state` utilisée par l'application Suivi Heures) : exécuter une fois `supabase-facturation.sql` dans Supabase > SQL Editor.
+- **Fusion** : enregistrement par enregistrement (le plus récent gagne), suppressions propagées (pierres tombales conservées 90 jours), compteurs de numéros = le plus grand (un numéro n'est jamais réutilisé). Fonctionne hors ligne : l'envoi se fait au retour d'internet.
+- **Restauration** (GitHub / JSON / annulation) : la version restaurée devient la référence et les autres appareils s'alignent dessus (une copie de sécurité locale est gardée, annulable).
+- **GitHub** : quand la synchro Supabase est active, la sauvegarde GitHub reste une **copie de sécurité** seulement (plus de restauration automatique ni de faux conflits).
+- Rafraîchissement automatique de la page après une fusion, jamais pendant une saisie ou une fenêtre ouverte.

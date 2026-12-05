@@ -70,6 +70,7 @@ export async function startupCheck() {
   try {
     const cfg = await gh.getConfig(); if (!cfg) return gh.setStatus('disabled');
     if (!navigator.onLine) return gh.setStatus('pending', 'En attente de connexion');
+    if (db.syncActive()) { await gh.backupNow(); return; } // synchro temps réel active : GitHub = copie de sécurité seulement (la restauration auto et les conflits sont gérés par la synchro)
     gh.setStatus('saving', 'Vérification des sauvegardes…');
     const remote = await fetchRemote(cfg); if (remote?.error) return gh.setStatus('error', remote.error);
     const ls = await localState();

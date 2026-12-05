@@ -51,7 +51,7 @@ export async function put(store, rec, { silent = false } = {}) {
 
 export async function del(store, id, { silent = false } = {}) {
   await tx(store, 'readwrite', o => o.delete(id));
-  if (!silent && !NO_TOUCH.has(store)) await touch();
+  if (!silent && !NO_TOUCH.has(store)) { await tomb(store, [id]); await touch(); }
 }
 
 // ---- Lot 3 : export/restauration atomiques et métadonnées ----
@@ -83,8 +83,40 @@ export async function replaceAll(data) {
 }
 
 // Suppression groupée : une seule transaction et une seule révision (rapide même pour des centaines de documents).
-export async function delMany(store, ids) { await tx(store, 'readwrite', o => { for (const id of ids) o.delete(id); }); await touch(); }
+export async function delMany(store, ids) { await tx(store, 'readwrite', o => { for (const id of ids) o.delete(id); }); await tomb(store, ids); await touch(); }
 
 export const getMeta = async k => (await get('meta', k))?.value;
 export const setMeta = (k, value) => put('meta', { key: k, value }, { silent: true });
 export async function deviceId() { let d = await getMeta('deviceId'); if (!d) { d = crypto.randomUUID(); await setMeta('deviceId', d); } return d; }
+
+// ---- Synchro temps réel (Supabase) : voir supabase-sync.js ----
+// Pierre tombale = « cet enregistrement a été supprimé à telle date » : sans elle, la fusion ferait revenir une facture supprimée depuis un autre appareil.
+async function tomb(store, ids) {
+  if (!DATA_STORES.includes(store)) return;
+  const cur = (await getMeta('tombs')) || {}, at = new Date().toISOString();
+  for (const id of ids) cur[store + '/' + id] = at;
+  await setMeta('tombs', cur);
+}
+
+// Applique le résultat d'une fusion dans UNE transaction, seulement si aucune écriture locale n'a eu lieu depuis la lecture (revision inchangée).
+// Renvoie false si les données locales ont bougé entre-temps (l'appelant recommence) : on n'écrase jamais une saisie en cours.
+export async function applyMerged(data, rev, stores) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction([...DATA_STORES, 'meta'], 'readwrite'); let stale = false;
+    const rr = t.objectStore('meta').get('revision');
+    rr.onsuccess = () => {
+      if (((rr.result && rr.result.value) || 0) !== rev) { stale = true; t.abort(); return; }
+      for (const s of stores) {
+        const o = t.objectStore(s);
+        if (s === 'settings') { const kr = o.getAllKeys(); kr.onsuccess = () => { for (const k of kr.result) if (k !== 'github') o.delete(k); for (const r of data.settings) if (r.key !== 'github') o.put(r); }; }
+        else { o.clear(); for (const r of (data[s] || [])) o.put(r); }
+      }
+    };
+    t.oncomplete = () => res(true);
+    t.onabort = () => stale ? res(false) : rej(t.error || new Error('Transaction annulée'));
+  });
+}
+
+// La synchro Supabase est-elle active sur cet appareil ? (config dans localStorage, jamais dans les sauvegardes)
+export function syncActive() { try { const c = JSON.parse(localStorage.getItem('facturationSB') || '{}'); return !!(c.refresh && c.sync !== false); } catch { return false; } }
