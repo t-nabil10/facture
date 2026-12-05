@@ -34,12 +34,14 @@ export async function createInvoices(drafts, { model } = {}) {
   return { created, skipped };
 }
 
-export async function deleteInvoice(inv) {
-  const log = (await db.get('settings', 'deleteLog'))?.value || [];
-  log.push({ at: new Date().toISOString(), number: inv.number, entrepreneur: `${inv.entrepreneur.prenom} ${inv.entrepreneur.nom}`, ice: inv.entrepreneur.ice, client: inv.client.nom, montant: inv.montant });
-  await db.put('settings', { key: 'deleteLog', value: log });
-  await db.del('invoices', inv.id);
+// Suppression (journalisée) d'un ou plusieurs documents. Les compteurs ne sont pas touchés : un numéro n'est jamais réattribué.
+export async function deleteInvoices(invs) {
+  if (!invs.length) return;
+  const log = (await db.get('settings', 'deleteLog'))?.value || [], at = new Date().toISOString();
+  for (const inv of invs) log.push({ at, number: inv.number, entrepreneur: `${inv.entrepreneur.prenom || ''} ${inv.entrepreneur.nom}`.trim(), ice: inv.entrepreneur.ice, client: inv.client.nom, montant: inv.montant });
+  await db.put('settings', { key: 'deleteLog', value: log }); await db.delMany('invoices', invs.map(i => i.id));
 }
+export const deleteInvoice = inv => deleteInvoices([inv]);
 
 export const pdfBlob = invs => new Blob([renderInvoices(invs)], { type: 'application/pdf' });
 export const downloadPdf = (invs, name) => download(name, pdfBlob(invs), 'application/pdf');

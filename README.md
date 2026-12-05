@@ -13,6 +13,13 @@ Menu **Facture commerciale** : émetteur (un entrepreneur), client, date, puis a
 - PDF : plusieurs pages automatiquement si beaucoup d'articles (en-tête de suite, totaux sur la dernière page). Conditions de paiement facultatives.
 - Limites : pas de remise ni de catalogue d'articles dans cette version ; une facture créée n'est pas modifiable (supprimez-la dans l'historique et recréez-la : son numéro ne sera pas réattribué).
 
+## Historique : sélection, assemblage par émetteur, suppression en masse
+- **Sélection** : case à cocher par document, case d'en-tête (tout le résultat filtré), « Tout sélectionner (N) », « Tout désélectionner ». La sélection est conservée quand vous changez les filtres.
+- **Assembler en un PDF** : réunit les documents (la **sélection**, ou à défaut les résultats filtrés) dans un seul PDF, classés par émetteur, date puis numéro, une page par document. **Exporter CSV** suit la même règle.
+- **PDF par émetteur…** : regroupe la sélection (ou les résultats filtrés) par **émetteur** et propose, pour chacun, un **PDF assemblé** ou un **ZIP** (un PDF par facture) ; plus deux ZIP globaux : *un PDF assemblé par émetteur* ou *un dossier par émetteur* (un PDF par facture). Les ZIP sont générés dans le navigateur, hors ligne.
+- **Supprimer la sélection** : suppression groupée journalisée (une seule opération, rapide même pour des centaines de documents). Au-delà de 9 documents, il faut taper **SUPPRIMER** pour confirmer. Les compteurs ne sont pas touchés : un numéro supprimé n'est jamais réattribué. Une facture dont les avoirs ne sont pas dans la sélection est ignorée (et signalée) ; si facture et avoirs sont sélectionnés ensemble, ils sont supprimés ensemble. Pour les factures qui avaient sorti du stock, l'application propose une seule fois de **remettre les articles en stock** (non proposé si la facture a des avoirs, pour éviter un double retour).
+- Pour **vider l'historique d'un émetteur** : filtrez par émetteur, « Tout sélectionner », puis « Supprimer la sélection ». Pensez à télécharger d'abord le ZIP par émetteur et une sauvegarde (page Sauvegarde).
+
 ## Paiements, échéances et statuts
 **Historique** : chaque facture a un statut calculé : *À payer*, *Partielle*, *En retard* (échéance dépassée), *Payée*, *Avoir* ou *Annulée (avoir)*, et un **reste à payer** (montant − avoirs − paiements). Bouton **Paiements** : ajouter un paiement (date, montant, mode : espèces / virement / chèque / effet, référence), « Solder », supprimer un paiement, modifier l'échéance. Un paiement supérieur au reste est refusé. L'échéance par défaut = date de facture + **délai de paiement** réglé dans Paramètres (0 = aucune échéance). Le tableau de bord affiche le **total à encaisser** et les **factures en retard**.
 

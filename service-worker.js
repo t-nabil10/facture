@@ -1,5 +1,5 @@
 // Service worker : mode hors ligne. Pour publier une mise à jour, changez VERSION (les données IndexedDB ne sont pas touchées).
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = 'facturation-' + VERSION;
 const ASSETS = [
  "./",
@@ -35,6 +35,7 @@ const ASSETS = [
  "js/ui.js",
  "js/version.js",
  "js/xlsx-reader.js",
+ "js/zip.js",
  "icons/apple-touch-icon.png",
  "icons/icon-192.png",
  "icons/icon-512.png",

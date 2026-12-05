@@ -82,6 +82,9 @@ export async function replaceAll(data) {
   });
 }
 
+// Suppression groupée : une seule transaction et une seule révision (rapide même pour des centaines de documents).
+export async function delMany(store, ids) { await tx(store, 'readwrite', o => { for (const id of ids) o.delete(id); }); await touch(); }
+
 export const getMeta = async k => (await get('meta', k))?.value;
 export const setMeta = (k, value) => put('meta', { key: k, value }, { silent: true });
 export async function deviceId() { let d = await getMeta('deviceId'); if (!d) { d = crypto.randomUUID(); await setMeta('deviceId', d); } return d; }
